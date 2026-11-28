@@ -597,8 +597,13 @@ class Campaign(db.Model):
 
     def cac_for(self, creator):
         """Customer acquisition cost for one creator in this campaign: what
-        they were paid (base + their 14-day referral bonus, from their
-        Payment) divided by their referrals for the whole campaign.
+        they were paid divided by the referrals that payment bought.
+
+        On a campaign with pay rules that is base + $5 per referral in the
+        14 days from their first post, divided by those same 14-day
+        referrals (Erin, 2026-11-28) — not by the whole campaign's, which
+        the card shows separately. A campaign paid from invoices (the
+        softlaunch) has no such window, so it divides by the campaign's.
 
         Returns {"state": ..., "cents": ..., "paid_cents": ..., "referrals": ...}
         or None when this campaign pays nobody. States: "ok"; "no_referrals"
@@ -611,14 +616,18 @@ class Campaign(db.Model):
             return None
         pay = Payment.query.filter_by(creator_id=creator.id, campaign_id=self.id).first()
         if pay is not None and pay.status == "not_paid":
+            referrals = (pay.referrals if self.has_pay_rules else self.referrals_for(creator)) or 0
             return {"state": "not_paid", "cents": None, "paid_cents": 0,
-                    "referrals": self.referrals_for(creator) or 0, "reason": pay.note}
+                    "referrals": referrals, "reason": pay.note}
         if not self.has_pay_rules and (pay is None or not pay.amount_known):
             return {"state": "no_invoice", "cents": None, "paid_cents": None, "referrals": None}
         if pay is None or not pay.amount_known:
             return {"state": "pending", "cents": None, "paid_cents": None, "referrals": None,
                     "counted_after": pay.referral_to if pay else None}
-        referrals = self.referrals_for(creator) or 0
+        if self.has_pay_rules:
+            referrals = pay.referrals or 0        # the 14-day bonus count
+        else:
+            referrals = self.referrals_for(creator) or 0
         if referrals == 0:
             return {"state": "no_referrals", "cents": None, "paid_cents": pay.total_cents,
                     "referrals": 0}
@@ -627,7 +636,8 @@ class Campaign(db.Model):
 
     @property
     def blended_cac(self):
-        """Total paid ÷ total campaign referrals, over the creators whose cost
+        """Total paid ÷ the referrals cac_for counts (14-day bonus referrals
+        on a campaign with pay rules), over the creators whose cost
         is known (bonus counted) — spend and referrals from the same people,
         so creators still in their bonus window don't skew it either way.
         Paid creators with no referrals count: their cost had no return.

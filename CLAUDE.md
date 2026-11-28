@@ -969,6 +969,9 @@ site comes back through `push_data.py` like payment details do.
   day after it closes. `refresh` keeps any hand-set window (`referral_from`
   not the first post) until the first-post date itself changes, and sets
   `due_on` to the later of first post + 14 and the window's close + 1.
+  On 2026-11-28 Erin had that earlier post removed from the campaign
+  altogether (piece 138; its media kept aside in `data/removed-media/`,
+  which is never synced), so her later post is now simply her first.
 - The bonus is counted once the window has closed: `referral-sql` writes one
   query over each creator's own window (shared addresses left out), with a
   ROLLUP checksum; `referral-load` refuses a result that doesn't add up.
@@ -981,14 +984,19 @@ site comes back through `push_data.py` like payment details do.
   payment has no date.
 - **CAC** (customer acquisition cost) is on each creator's tile on the
   Announcement page (`Campaign.cac_for`): what they were paid — base +
-  their 14-day bonus, from their `Payment` — divided by their referrals for
-  the whole campaign (`referrals_for`). Asked for by Erin's co-founder,
+  their 14-day bonus, from their `Payment` — divided by **those same
+  14-day referrals** (`Payment.referrals`), not the whole campaign's
+  (Erin, 2026-11-28; until then it divided by `referrals_for`). The tile
+  still shows the creator's referrals for the whole campaign beside it.
+  Asked for by Erin's co-founder,
   2026-11-23; only campaigns in `PAY_RULES` show it. It reads "after
   <date>" until the bonus window closes and is counted, "no referrals"
   for zero, "not dated yet" without a first-post date. The page's
   top row adds **Blended CAC** (`Campaign.blended_cac`): total paid ÷
-  those same creators' campaign referrals, over creators whose bonus is
+  those same creators' 14-day referrals, over creators whose bonus is
   counted (zero-referral ones included — their cost had no return).
+  The campaign page filters creators by CAC band (`CAC_BANDS` in app.py)
+  and sorts by CAC, cheapest first, no-CAC creators last.
 - **The softlaunch has CAC too, from invoices** (2026-11-23). It paid $100
   + $10 per 1,000 impressions, outside creatorwise, so it is not in
   `PAY_RULES`; Erin's 40 invoice files gave 38 `Payment` rows (status

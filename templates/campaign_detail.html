@@ -90,20 +90,33 @@
 </div>
 
 <div class="section">
-  <h2 class="section-title">Creators ({{ groups | length }})</h2>
+  <h2 class="section-title">Creators ({% if cac_filter %}{{ groups | length }} of {{ total_creators }}{% else %}{{ groups | length }}{% endif %})</h2>
 
   <div class="sortbar">
     <span class="sortbar-label">Sort</span>
     {% for key, (label, _) in sorts.items() %}
-      {% set default_dir = 'asc' if key == 'name' else 'desc' %}
+      {% set default_dir = 'asc' if key in ('name', 'cac') else 'desc' %}
       {% set flipped = 'asc' if direction == 'desc' else 'desc' %}
       {% set next_dir = flipped if sort == key else default_dir %}
       <a class="chip {{ 'is-active' if sort == key }}"
-         href="{{ url_for('campaign_detail', slug=campaign.slug, sort=key, dir=next_dir) }}">
+         href="{{ url_for('campaign_detail', slug=campaign.slug, sort=key, dir=next_dir, cac=cac_filter or None) }}">
         {{ label }}{% if sort == key %} {{ '↓' if direction == 'desc' else '↑' }}{% endif %}
       </a>
     {% endfor %}
   </div>
+
+  {% if cac_bands %}
+  <div class="sortbar">
+    <span class="sortbar-label">CAC</span>
+    <a class="chip {{ 'is-active' if not cac_filter }}"
+       href="{{ url_for('campaign_detail', slug=campaign.slug, sort=sort, dir=direction) }}">All</a>
+    {% for key, label, count in cac_bands %}
+      <a class="chip {{ 'is-active' if cac_filter == key }}"
+         {% if key == 'none' %}title="Bonus not counted yet, no referrals, not paid, or no invoice on file"{% endif %}
+         href="{{ url_for('campaign_detail', slug=campaign.slug, sort=sort, dir=direction, cac=key) }}">{{ label }} · {{ count }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
 
   <div class="ugc-grid">
     {% for g in groups %}
@@ -127,7 +140,7 @@
       <div class="ugc-stats">
         <span title="{{ g.creator.name }}'s referrals for this campaign{% if campaign.referral_window_label %}, {{ campaign.referral_window_label }}{% endif %}"><b>{{ (g.referrals | thousands) if g.referrals is not none else "—" }}</b> referrals</span>
       </div>
-      {% set cac = campaign.cac_for(g.creator) %}
+      {% set cac = cacs[g.creator.id] %}
       {% if cac %}
       <p class="ugc-cac">
         {% if cac.state == "ok" %}

@@ -271,19 +271,67 @@ CREATOR_SORTS = {
     "name": ("Name", lambda g: g.creator.name.lower()),
 }
 
+# CAC bands for the campaign page's filter, in cents: (key, label, low, high),
+# low inclusive, high exclusive. "none" is everyone without a cost per
+# referral to state — bonus not counted yet, no referrals, not paid, no
+# invoice — so the bands plus "none" always cover every card.
+CAC_BANDS = [
+    ("under-10", "Under $10", 0, 1000),
+    ("10-25", "$10–$25", 1000, 2500),
+    ("25-50", "$25–$50", 2500, 5000),
+    ("over-50", "Over $50", 5000, None),
+    ("none", "No CAC yet", None, None),
+]
+
+
+def cac_band(cac):
+    """The CAC_BANDS key one creator's cac_for() result falls in."""
+    if not cac or cac["state"] != "ok":
+        return "none"
+    for key, _, low, high in CAC_BANDS:
+        if low is not None and cac["cents"] >= low and (high is None or cac["cents"] < high):
+            return key
+    return "none"
+
 
 @app.route("/campaigns/<slug>")
 def campaign_detail(slug):
     campaign = Campaign.query.filter_by(slug=slug).first() or abort(404)
 
+    groups = campaign.creator_groups
+    # One cac_for() per creator, shared by the filter, the sort and the cards.
+    cacs = {g.creator.id: campaign.cac_for(g.creator) for g in groups}
+    pays = campaign.pays_creators
+
     sort = request.args.get("sort", "referrals")
-    if sort not in CREATOR_SORTS:
+    if sort not in CREATOR_SORTS and not (sort == "cac" and pays):
         sort = "referrals"
-    # Names read A→Z by default; every other sort leads with the most.
-    direction = request.args.get("dir", "asc" if sort == "name" else "desc")
+    # Names and CAC read lowest first by default; every other sort leads
+    # with the most.
+    direction = request.args.get("dir", "asc" if sort in ("name", "cac") else "desc")
     reverse = direction != "asc"
 
-    groups = sorted(campaign.creator_groups, key=CREATOR_SORTS[sort][1], reverse=reverse)
+    band_counts = {}
+    if pays:
+        for g in groups:
+            band = cac_band(cacs[g.creator.id])
+            band_counts[band] = band_counts.get(band, 0) + 1
+    cac_filter = request.args.get("cac", "")
+    if cac_filter not in band_counts:
+        cac_filter = ""
+    if cac_filter:
+        groups = [g for g in groups if cac_band(cacs[g.creator.id]) == cac_filter]
+
+    if sort == "cac":
+        # Creators with no CAC to state go last whichever way it's sorted,
+        # A→Z — they aren't cheaper or dearer than anyone.
+        known = [g for g in groups if cacs[g.creator.id] and cacs[g.creator.id]["state"] == "ok"]
+        rest = [g for g in groups if g not in known]
+        known.sort(key=lambda g: (cacs[g.creator.id]["cents"], g.creator.name.lower()),
+                   reverse=reverse)
+        groups = known + sorted(rest, key=lambda g: g.creator.name.lower())
+    else:
+        groups = sorted(groups, key=CREATOR_SORTS[sort][1], reverse=reverse)
 
     # Everyone not yet delivered, grouped by how far they got rather than by
     # name: on a campaign still being worked, most of this list is people who
@@ -302,7 +350,12 @@ def campaign_detail(slug):
         outstanding=outstanding,
         sort=sort,
         direction=direction,
-        sorts=CREATOR_SORTS,
+        sorts=dict(CREATOR_SORTS, cac=("CAC", None)) if pays else CREATOR_SORTS,
+        cacs=cacs,
+        cac_filter=cac_filter,
+        cac_bands=[(key, label, band_counts[key]) for key, label, _, _ in CAC_BANDS
+                   if key in band_counts],
+        total_creators=len(cacs),
     )
 
 

@@ -299,6 +299,38 @@ class PageTests(Base):
         self.client = appmod.app.test_client()
         self.client.post("/login", data={"password": "test-password"})
 
+    def test_campaign_page_filters_and_sorts_by_cac(self):
+        from models import CampaignReferral
+        self.pay(self.bea).referrals = 4                    # $120 / 40 = $3
+        self.pay(self.juno).referrals = 0                   # $100 / 4 = $25
+        for c, n in ((self.bea, 40), (self.juno, 4)):
+            db.session.add(CampaignReferral(campaign_id=self.camp.id, creator_id=c.id,
+                                            referrals=n))
+        db.session.commit()                                 # Pax: bonus not counted yet
+        url = "/campaigns/books-announcement"
+
+        def names(query):
+            page = self.client.get(url + query).get_data(as_text=True)
+            return [n for n in ("Bea Lune", "Juno Hart", "Pax Quill")
+                    if f"<span>{n}" in page], page
+
+        shown, page = names("")
+        self.assertIn("Under $10 · 1", page)
+        self.assertIn("$25–$50 · 1", page)
+        self.assertIn("No CAC yet · 1", page)
+        self.assertNotIn("Over $50", page)                  # empty bands aren't offered
+        self.assertEqual(names("?cac=under-10")[0], ["Bea Lune"])
+        self.assertEqual(names("?cac=none")[0], ["Pax Quill"])
+        self.assertEqual(len(names("?cac=bogus")[0]), 3)    # unknown filter: everyone
+
+        def order(query):
+            page = self.client.get(url + query).get_data(as_text=True)
+            return sorted(("Bea Lune", "Juno Hart", "Pax Quill"),
+                          key=lambda n: page.index(f"<span>{n}"))
+
+        self.assertEqual(order("?sort=cac"), ["Bea Lune", "Juno Hart", "Pax Quill"])
+        self.assertEqual(order("?sort=cac&dir=desc"), ["Juno Hart", "Bea Lune", "Pax Quill"])
+
     def test_mark_paid_needs_the_token(self):
         pid = self.pay(self.bea).id
         page = self.client.get("/payments").get_data(as_text=True)

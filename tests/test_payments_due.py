@@ -319,7 +319,10 @@ class PageTests(Base):
         self.assertIn("$10–$25 · 1", page)                 # $10 is the band's floor
         self.assertIn("Over $50 · 1", page)
         self.assertIn("No CAC yet · 1", page)
-        self.assertNotIn("Under $10", page)                 # empty bands aren't offered
+        self.assertNotIn("Under $5", page)                  # empty bands aren't offered
+        self.assertNotIn("$5–$10", page)
+        self.assertEqual([appmod.cac_band({"state": "ok", "cents": c}) for c in (499, 500, 999, 1000)],
+                         ["under-5", "5-10", "5-10", "10-25"])
         self.assertEqual(names("?cac=10-25")[0], ["Bea Lune"])
         self.assertEqual(names("?cac=none")[0], ["Pax Quill"])
         self.assertEqual(len(names("?cac=bogus")[0]), 3)    # unknown filter: everyone

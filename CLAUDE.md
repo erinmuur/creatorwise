@@ -995,7 +995,8 @@ site comes back through `push_data.py` like payment details do.
   top row adds **Blended CAC** (`Campaign.blended_cac`): total paid ÷
   those same creators' 14-day referrals, over creators whose bonus is
   counted (zero-referral ones included — their cost had no return).
-  The campaign page filters creators by CAC band (`CAC_BANDS` in app.py)
+  The campaign page filters creators by CAC band (`CAC_BANDS` in app.py;
+  under $5 can't happen on the Announcement: $5 + $100 ÷ referrals)
   and sorts by CAC, cheapest first, no-CAC creators last.
 - **The softlaunch has CAC too, from invoices** (2026-11-23). It paid $100
   + $10 per 1,000 impressions, outside creatorwise, so it is not in

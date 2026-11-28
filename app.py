@@ -276,7 +276,8 @@ CREATOR_SORTS = {
 # referral to state — bonus not counted yet, no referrals, not paid, no
 # invoice — so the bands plus "none" always cover every card.
 CAC_BANDS = [
-    ("under-10", "Under $10", 0, 1000),
+    ("under-5", "Under $5", 0, 500),
+    ("5-10", "$5–$10", 500, 1000),
     ("10-25", "$10–$25", 1000, 2500),
     ("25-50", "$25–$50", 2500, 5000),
     ("over-50", "Over $50", 5000, None),

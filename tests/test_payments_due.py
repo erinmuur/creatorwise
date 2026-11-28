@@ -103,9 +103,9 @@ class CacTests(Base):
         db.session.add(CampaignReferral(campaign_id=self.camp.id, creator_id=self.bea.id,
                                         referrals=40))
         db.session.commit()
-        cac = self.camp.cac_for(self.bea)                   # $120 / the 4 bonus referrals,
+        cac = self.camp.cac_for(self.bea)                   # $120 paid for 4 bonus referrals,
         self.assertEqual((cac["state"], cac["cents"], cac["paid_cents"], cac["referrals"]),
-                         ("ok", 3000, 12000, 4))            # not / all 40 (Erin, 2026-11-28)
+                         ("ok", 300, 12000, 40))            # / all 40 in the campaign
 
     def test_paid_rows_get_a_window_but_keep_their_status(self):
         payments.refresh(self.camp, TODAY)
@@ -128,7 +128,7 @@ class CacTests(Base):
     def test_blended_cac_covers_counted_creators_only(self):
         from models import CampaignReferral
         payments.refresh(self.camp, TODAY)
-        self.pay(self.bea).referrals = 4                    # $120 for 4 bonus referrals
+        self.pay(self.bea).referrals = 4                    # $120, 40 campaign referrals
         self.pay(self.juno).referrals = 0                   # $100, no referrals: still a cost
         db.session.add(CampaignReferral(campaign_id=self.camp.id, creator_id=self.bea.id,
                                         referrals=40))
@@ -137,7 +137,7 @@ class CacTests(Base):
         db.session.commit()
         b = self.camp.blended_cac
         self.assertEqual((b["paid_cents"], b["referrals"], b["cents"], b["counted"]),
-                         (22000, 4, 5500, 2))
+                         (22000, 40, 550, 2))
 
     def test_a_campaign_paid_from_invoices(self):
         from models import CampaignReferral
@@ -302,9 +302,9 @@ class PageTests(Base):
 
     def test_campaign_page_filters_and_sorts_by_cac(self):
         from models import CampaignReferral
-        self.pay(self.bea).referrals = 20                   # $200 / 20 = $10
-        self.pay(self.juno).referrals = 2                   # $110 / 2 = $55
-        for c, n in ((self.bea, 40), (self.juno, 4)):
+        self.pay(self.bea).referrals = 20                   # $200 / 40 campaign = $5
+        self.pay(self.juno).referrals = 2                   # $110 / 2 campaign = $55
+        for c, n in ((self.bea, 40), (self.juno, 2)):
             db.session.add(CampaignReferral(campaign_id=self.camp.id, creator_id=c.id,
                                             referrals=n))
         db.session.commit()                                 # Pax: bonus not counted yet
@@ -316,14 +316,14 @@ class PageTests(Base):
                     if f"<span>{n}" in page], page
 
         shown, page = names("")
-        self.assertIn("$10–$25 · 1", page)                 # $10 is the band's floor
+        self.assertIn("$5–$10 · 1", page)                  # $5 is the band's floor
         self.assertIn("Over $50 · 1", page)
         self.assertIn("No CAC yet · 1", page)
         self.assertNotIn("Under $5", page)                  # empty bands aren't offered
-        self.assertNotIn("$5–$10", page)
+        self.assertNotIn("$10–$25", page)
         self.assertEqual([appmod.cac_band({"state": "ok", "cents": c}) for c in (499, 500, 999, 1000)],
                          ["under-5", "5-10", "5-10", "10-25"])
-        self.assertEqual(names("?cac=10-25")[0], ["Bea Lune"])
+        self.assertEqual(names("?cac=5-10")[0], ["Bea Lune"])
         self.assertEqual(names("?cac=none")[0], ["Pax Quill"])
         self.assertEqual(len(names("?cac=bogus")[0]), 3)    # unknown filter: everyone
 

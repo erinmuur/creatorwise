@@ -984,19 +984,19 @@ site comes back through `push_data.py` like payment details do.
   payment has no date.
 - **CAC** (customer acquisition cost) is on each creator's tile on the
   Announcement page (`Campaign.cac_for`): what they were paid — base +
-  their 14-day bonus, from their `Payment` — divided by **those same
-  14-day referrals** (`Payment.referrals`), not the whole campaign's
-  (Erin, 2026-11-28; until then it divided by `referrals_for`). The tile
-  still shows the creator's referrals for the whole campaign beside it.
+  their 14-day bonus, from their `Payment` — divided by **every referral
+  they sent over the campaign's dates** (`referrals_for`), those after the
+  14 days included. The 14 days set the pay, not the divisor (Erin,
+  2026-11-28, after a brief switch to dividing by the 14-day count made
+  long-lived posts look dearer — don't switch it back).
   Asked for by Erin's co-founder,
   2026-11-23; only campaigns in `PAY_RULES` show it. It reads "after
   <date>" until the bonus window closes and is counted, "no referrals"
   for zero, "not dated yet" without a first-post date. The page's
   top row adds **Blended CAC** (`Campaign.blended_cac`): total paid ÷
-  those same creators' 14-day referrals, over creators whose bonus is
+  those same creators' campaign referrals, over creators whose bonus is
   counted (zero-referral ones included — their cost had no return).
-  The campaign page filters creators by CAC band (`CAC_BANDS` in app.py;
-  under $5 can't happen on the Announcement: $5 + $100 ÷ referrals)
+  The campaign page filters creators by CAC band (`CAC_BANDS` in app.py)
   and sorts by CAC, cheapest first, no-CAC creators last.
 - **The softlaunch has CAC too, from invoices** (2026-11-23). It paid $100
   + $10 per 1,000 impressions, outside creatorwise, so it is not in

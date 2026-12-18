@@ -16,7 +16,7 @@
 
 <div class="sortbar">
   <span class="sortbar-label">Sort</span>
-  {% for key, label in [('referrals','Referrals'), ('engagement','Engagement'), ('followers','Followers'), ('delivered','Delivered'), ('name','Name')] %}
+  {% for key, label in [('referrals','Referrals'), ('engagement','Engagement'), ('followers','Followers'), ('delivered','Delivered'), ('cac','Lifetime CAC'), ('name','Name')] %}
   <a class="chip {{ 'is-active' if sort == key }}" data-sort="{{ key }}"
      href="{{ url_for('creators', sort=key, q=q) if q else url_for('creators', sort=key) }}">{{ label }}</a>
   {% endfor %}
@@ -33,6 +33,7 @@
         {% endfor %}
         <th class="num">Delivered</th>
         <th class="num">Referrals</th>
+        <th class="num" title="Everything they've cost ÷ everyone they've brought in who went on to read">Lifetime CAC</th>
       </tr>
     </thead>
     <tbody>
@@ -64,11 +65,13 @@
         {% endfor %}
         <td class="num">{{ c.delivered_count }}</td>
         <td class="num">{{ c.total_referrals | thousands }}</td>
+        {% set life = lifetime[c.id] %}
+        <td class="num">{% if life.cost and life.per_active is not none %}<span title="{{ life.cost | money }} ÷ {{ life.active }} activated users">{{ life.per_active | money }}</span>{% elif life.cost %}<span class="muted" title="Cost {{ life.cost | money }}, no activated users yet">—</span>{% endif %}</td>
       </tr>
       {% else %}
-      <tr><td colspan="7" class="empty">No creators yet.</td></tr>
+      <tr><td colspan="{{ platforms | length + 5 }}" class="empty">No creators yet.</td></tr>
       {% endfor %}
-      <tr id="creator-no-match" hidden><td colspan="7" class="empty">Nobody matches that search.</td></tr>
+      <tr id="creator-no-match" hidden><td colspan="{{ platforms | length + 5 }}" class="empty">Nobody matches that search.</td></tr>
     </tbody>
   </table>
 </div>

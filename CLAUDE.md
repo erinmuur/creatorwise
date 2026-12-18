@@ -33,6 +33,9 @@ _(Project purpose: fill this in — it's the most useful line in this file.)_
 | `tools/transcribe_media.py` | local Whisper transcripts; Vision OCR for slides |
 | `datasync.py` | token-guarded upload endpoints for `data/` (see below) |
 | `payments.py` | creators' payment details: form checks, and merging live-site edits back |
+| `costs.py` | fully loaded CAC: devices, gifted books, time, activated users |
+| `tools/load_devices.py` | e-readers sent, from the vendor order sheet |
+| `tools/refresh_cac.py` | sign-up chains, activation and gifted books, by query hand-off |
 | `tools/import_invoices.py` | Erin runs it: payment details from creators' PDF invoices (masked preview, `--apply`) |
 | `tools/pdf_text.swift` | PDF text via PDFKit, Vision for scanned pages; built by import_invoices.py |
 | `tools/outreach.py` | who Erin emailed about a campaign, who opted in (daily job) |
@@ -1049,6 +1052,37 @@ site comes back through `push_data.py` like payment details do.
   `upload_attachment`: the task gets an upload URL and `payments_due.py
   upload` POSTs the file's bytes from disk, so the numbers never pass through
   the model. First run 2026-11-20: 20 drafts, 3 with invoices.
+
+## Fully loaded CAC
+
+The CAC page (2026-12-18, from Erin's call with the director of operations).
+The logic in plain English is `docs/fully-loaded-cac.md`; `costs.py` has it.
+It sits beside `cac_for` / `blended_cac`, which are unchanged.
+
+- Inputs are tables: `devices`, `gifted_books`, `reach`, `cost_assumptions`.
+  Erin's rate, minutes, the target and the company cards' last 4 live **only
+  in the database** — never put them in this repo. Assumptions are editable on
+  the live site and carried back by `push_data.py` like payment details.
+- **The Stickers Beta is left out entirely** (Erin, 2026-12-18;
+  `costs.NOT_COUNTED`): it wasn't meant to recruit users. Its time, books and
+  device share drop out; they aren't moved to later campaigns.
+- **Campaigns count only creators who posted** (Erin, 2026-12-18), costs and
+  sign-ups alike. Spend on the rest is the "Didn't post" line, in the overall
+  total only.
+- **Lifetime CAC** (`Model.lifetime`; profiles and the Creators page sort)
+  counts every creator, posted or not, so people who refer without posting
+  show up. It adds up to the overall figure.
+- Time is per campaign, as Erin gave it. `onboarding_minutes` (blank) would
+  charge more for a creator's own first campaign.
+- Devices: `load_devices.py` replaces them all from the sheet, full names only.
+  `data/device-names.json` holds the checked name differences. Staff stock is
+  mapped to null. The sheet's shipping addresses are never read. It starts in
+  2026, so anything sent to the Stickers cohort in 2025 is missing.
+- Books: three cards were each shared by dozens of unrelated accounts, so all
+  three count as company cards (confirmed by Erin, 2026-12-18).
+- `refresh_cac.py` is run by hand (two queries, the second needs the first's
+  account list). **The scheduled referral job doesn't run it.**
+- Year End Campaign fees aren't in `PAY_RULES`, so its figure is too low.
 
 ## The mail scanner
 

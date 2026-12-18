@@ -257,6 +257,10 @@ thead th {
 }
 tbody tr + tr td { border-top: 1px solid var(--border-subtle); }
 tbody tr:hover td { background: var(--surface-tertiary); }
+/* The CAC table: eleven columns, the last one the point of it. */
+.table-tight th, .table-tight td { padding: var(--space-8) 10px; }
+.table-tight thead th.num { white-space: normal; vertical-align: bottom; }
+.table-tight td.row-sub { white-space: nowrap; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .row-name { font-weight: 600; }
 .muted { color: var(--text-tertiary); }

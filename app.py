@@ -27,6 +27,7 @@ from models import (
 )
 import inbox as inbox_lib
 import auth
+import costs
 import avatars
 import datasync
 import media
@@ -303,13 +304,18 @@ def campaign_detail(slug):
     # One cac_for() per creator, shared by the filter, the sort and the cards.
     cacs = {g.creator.id: campaign.cac_for(g.creator) for g in groups}
     pays = campaign.pays_creators
+    cost_model = costs.build() if campaign in costs.campaigns() else None
+    loaded = cost_model.lines[campaign.id] if cost_model else {}
+    if not any(l.cost for l in loaded.values()):
+        loaded = {}
 
     sort = request.args.get("sort", "referrals")
-    if sort not in CREATOR_SORTS and not (sort == "cac" and pays):
+    if sort not in CREATOR_SORTS and not (sort == "cac" and pays) and not (
+            sort == "loaded" and loaded):
         sort = "referrals"
     # Names and CAC read lowest first by default; every other sort leads
     # with the most.
-    direction = request.args.get("dir", "asc" if sort in ("name", "cac") else "desc")
+    direction = request.args.get("dir", "asc" if sort in ("name", "cac", "loaded") else "desc")
     reverse = direction != "asc"
 
     band_counts = {}
@@ -331,6 +337,14 @@ def campaign_detail(slug):
         known.sort(key=lambda g: (cacs[g.creator.id]["cents"], g.creator.name.lower()),
                    reverse=reverse)
         groups = known + sorted(rest, key=lambda g: g.creator.name.lower())
+    elif sort == "loaded":
+        def per_active(g):
+            row = loaded.get(g.creator.id)
+            return row.per_active if row else None
+        known = [g for g in groups if per_active(g) is not None]
+        rest = [g for g in groups if per_active(g) is None]
+        known.sort(key=lambda g: (per_active(g), g.creator.name.lower()), reverse=reverse)
+        groups = known + sorted(rest, key=lambda g: g.creator.name.lower())
     else:
         groups = sorted(groups, key=CREATOR_SORTS[sort][1], reverse=reverse)
 
@@ -351,7 +365,10 @@ def campaign_detail(slug):
         outstanding=outstanding,
         sort=sort,
         direction=direction,
-        sorts=dict(CREATOR_SORTS, cac=("CAC", None)) if pays else CREATOR_SORTS,
+        sorts={**CREATOR_SORTS, **({"cac": ("CAC", None)} if pays else {}),
+               **({"loaded": ("Fully loaded CAC", None)} if loaded else {})},
+        loaded=loaded,
+        loaded_total=cost_model.total(campaign) if loaded else None,
         cacs=cacs,
         cac_filter=cac_filter,
         cac_bands=[(key, label, band_counts[key]) for key, label, _, _ in CAC_BANDS
@@ -377,6 +394,7 @@ def campaign_creator(slug, creator_id):
         participation=participation,
         pieces=pieces,
         referrals=campaign.referrals_for(creator),
+        loaded=costs.build().line(campaign, creator) if campaign in costs.campaigns() else None,
     )
 
 
@@ -391,11 +409,15 @@ def creators():
         "followers": lambda c: -c.follower_count,
         "delivered": lambda c: -c.delivered_count,
     }
+    lifetime = costs.build().lifetime
+    # Cheapest first; nobody activated, or nothing spent, goes last.
+    keys["cac"] = lambda c: (not lifetime[c.id].cost or lifetime[c.id].per_active is None,
+                             lifetime[c.id].per_active or 0, c.name.lower())
     items.sort(key=keys.get(sort, keys["referrals"]))
     # The filtering itself happens in the page, as you type. `q` only travels
     # in the URL so a search survives a re-sort, a reload or a shared link.
     return render_template(
-        "creators.html", creators=items, sort=sort,
+        "creators.html", creators=items, sort=sort, lifetime=lifetime,
         q=request.args.get("q", "").strip(),
     )
 
@@ -411,8 +433,11 @@ def creator_detail(creator_id):
         key=lambda p: (p.campaign.starts_on or date.min),
         reverse=True,
     )
+    cost_model = costs.build()
     return render_template(
         "creator_detail.html",
+        lifetime=cost_model.lifetime[creator.id],
+        missing_fees=cost_model.missing_fees(creator),
         creator=creator,
         pieces=pieces,
         participations=participations,
@@ -438,6 +463,35 @@ def creator_payment(creator_id):
 @app.template_filter("money")
 def money_filter(cents):
     return payments.money(cents)
+
+
+@app.template_filter("dollars")
+def dollars_filter(cents):
+    """Whole dollars, for tables of totals."""
+    return f"${round((cents or 0) / 100):,}"
+
+
+@app.route("/cac", methods=["GET", "POST"])
+def cac_page():
+    """Fully loaded CAC across campaigns, and the assumptions behind it."""
+    errors = []
+    if request.method == "POST":
+        if not _csrf_ok():
+            abort(400)
+        clean, errors = costs.check(request.form)
+        if not errors:
+            costs.save(clean)
+            return redirect(url_for("cac_page", saved=1) + "#assumptions")
+    values = costs.assumptions()
+    if errors:
+        values.update(request.form.to_dict())
+    model = costs.build()
+    target = costs.assumptions().get("target_cac")
+    return render_template(
+        "cac.html", model=model, rows=[(c, model.total(c), model.segments(c)) for c in model.campaigns],
+        fields=costs.editable(), values=values, errors=errors, saved=request.args.get("saved"),
+        target=round(float(target) * 100) if target else None,
+    ), (400 if errors else 200)
 
 
 @app.route("/payments")

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}CAC · creatorwise{% endblock %}
+
+{% macro cost(cents) %}{{ (cents | money) if cents is not none else "—" }}{% endmacro %}
+
+{% macro cells(t) %}
+          <td class="num">{{ t.creators }}</td>
+          <td class="num">{{ t.fees | dollars }}</td>
+          <td class="num">{{ t.device | dollars }}</td>
+          <td class="num">{{ t.books | dollars }}</td>
+          <td class="num">{{ t.time | dollars }}</td>
+          <td class="num"><b>{{ t.cost | dollars }}</b></td>
+          <td class="num">{{ t.signups | thousands }}</td>
+          <td class="num">{{ t.active | thousands }}</td>
+          <td class="num">{{ cost(t.per_signup) }}</td>
+          <td class="num"><b>{{ cost(t.per_active) }}</b></td>
+{% endmacro %}
+
+{% block body %}
+{% set all = model.everyone %}
+<div class="page-head">
+  <h1 class="page-title">Fully loaded CAC</h1>
+  <p class="page-sub">What creators cost in fees, devices, gifted books and time, divided by the people they brought in.{% if model.measured_at %} Sign-ups counted {{ model.measured_at | shortdate }}.{% endif %}</p>
+</div>
+
+<div class="panel">
+  <div class="stat-row">
+    <div class="stat"><div class="stat-label">Per activated user</div><div class="stat-value">{{ cost(all.per_active) }}</div>
+      <div class="stat-note">{% if target %}target {{ target | money }}{% else %}read for over 2 minutes{% endif %}</div></div>
+    <div class="stat"><div class="stat-label">Per sign-up</div><div class="stat-value">{{ cost(all.per_signup) }}</div>
+      <div class="stat-note">{{ all.direct | thousands }} direct + {{ all.chain | thousands }} they invited</div></div>
+    <div class="stat"><div class="stat-label">Total cost</div><div class="stat-value">{{ all.cost | dollars }}</div>
+      <div class="stat-note">fees {{ all.fees | dollars }} · devices {{ all.device | dollars }} · books {{ all.books | dollars }} · time {{ all.time | dollars }}</div></div>
+    <div class="stat"><div class="stat-label">Activated users</div><div class="stat-value">{{ all.active | thousands }}</div>
+      <div class="stat-note">of {{ all.signups | thousands }} sign-ups, each counted once</div></div>
+  </div>
+</div>
+
+<div class="section">
+  <h2 class="section-title">By campaign</h2>
+  <div class="panel panel-flush" style="overflow-x:auto">
+    <table class="table-tight">
+      <thead><tr>
+        <th>Campaign</th><th class="num">Creators</th><th class="num">Fees</th><th class="num">Devices</th><th class="num">Books</th><th class="num">Time</th>
+        <th class="num">Total</th><th class="num">Sign-ups</th><th class="num">Activated</th><th class="num">Per sign-up</th><th class="num">Per activated user</th>
+      </tr></thead>
+      <tbody>
+        {% for campaign, total, segments in rows %}
+        <tr>
+          <td><div class="row-name"><a href="{{ url_for('campaign_detail', slug=campaign.slug, sort='loaded') }}">{{ campaign.name }}</a></div>
+            {% if not total.fees %}<div class="row-sub">fees not counted yet, so too low</div>{% endif %}</td>
+          {{ cells(total) }}
+        </tr>
+        {% for label, t in segments %}
+        <tr><td class="row-sub" style="padding-left: var(--space-32)">{{ label }}</td>{{ cells(t) }}</tr>
+        {% endfor %}
+        {% endfor %}
+        <tr>
+          <td><div class="row-name">Didn't post</div><div class="row-sub">devices, books and time with no post</div></td>
+          {{ cells(model.unassigned) }}
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="row-sub" style="margin-top: var(--space-12)">Campaigns count only creators who posted for them. Their dates overlap in December, so a person can count in two campaigns, but only once in the total above. Unprompted creators (Organic Plugs only) cost nothing and are left out.</p>
+</div>
+
+<div class="section" id="assumptions">
+  <h2 class="section-title">Assumptions</h2>
+  <div class="panel">
+    {% if errors %}<p class="row-sub" role="alert" style="margin-top:0; color: var(--feedback-error)">{{ errors | join("; ") }}</p>
+    {% elif saved %}<p class="row-sub" role="status" style="margin-top:0">Saved. The figures above use the new values.</p>{% endif %}
+    <form method="post" action="{{ url_for('cac_page') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="stat-row" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: end">
+        {% for key, label, kind in fields %}
+        <label class="pay-label">{{ label }}{% if kind == 'money' %} ($){% elif kind == 'percent' %} (%){% endif %}
+          <input class="field" inputmode="decimal" name="{{ key }}" value="{{ values.get(key, '') }}">
+        </label>
+        {% endfor %}
+      </div>
+      <p style="margin: var(--space-20) 0 0"><button type="submit" class="btn-primary">Save</button></p>
+    </form>
+  </div>
+</div>
+
+<div class="section">
+  <h2 class="section-title">How it's worked out</h2>
+  <div class="panel row-sub">
+    <p style="margin-top:0"><b>Fees</b> are what creators were paid or are owed. The Stickers Beta isn't counted anywhere on this page, because it wasn't meant to bring in users.</p>
+    <p><b>Devices</b> are split across the campaigns a creator posted in from when it was sent, so the shares always add up to what it cost.</p>
+    <p><b>Books</b> are ones bought on a company card or with gifted store credit, at the price paid. Each goes to the campaign it came before or during.</p>
+    <p><b>Time</b> is the minutes per creator for that campaign, at the hourly rate, for each creator who posted. Time on people who opted in but didn't post is in the “Didn't post” line.</p>
+    <p style="margin-bottom:0"><b>Sign-ups</b> are people who used a creator's invite code, plus everyone those people went on to invite, until the chain reaches another creator. <b>Activated</b> means at least one reading session over 2 minutes.</p>
+  </div>
+</div>
+{% endblock %}

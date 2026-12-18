@@ -1367,3 +1367,73 @@ class ScanRun(db.Model):
         if self.queued:
             return f"{self.queued} queued from {self.messages_seen} scanned"
         return f"nothing new in {self.messages_seen} scanned"
+
+
+# --- fully loaded CAC (costs.py) -----------------------------------------------
+
+class Device(db.Model):
+    """An e-reader sent to a creator, at what it cost us. Loaded whole from
+    the order sheet by tools/load_devices.py — names and costs only; the
+    sheet's addresses and tracking numbers are never stored. A replacement is
+    its own row (it was bought too); a returned one stays, at $0."""
+
+    __tablename__ = "devices"
+
+    id = db.Column(db.Integer, primary_key=True)
+    creator_id = db.Column(db.Integer, db.ForeignKey("creators.id"), nullable=False)
+    sent_on = db.Column(db.Date, nullable=False)
+    product = db.Column(db.String(80))
+    cost_cents = db.Column(db.Integer, nullable=False, default=0)
+    status = db.Column(db.String(40))
+
+    creator = db.relationship("Creator")
+
+
+class GiftedBooks(db.Model):
+    """Books we paid for on one creator's account between two dates: orders on
+    a company card, plus store credit they spent. Periods run from one
+    campaign's end to the next, so each belongs to a single campaign."""
+
+    __tablename__ = "gifted_books"
+    __table_args__ = (db.UniqueConstraint("creator_id", "window_to"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    creator_id = db.Column(db.Integer, db.ForeignKey("creators.id"), nullable=False)
+    window_from = db.Column(db.Date)         # None: from the beginning
+    window_to = db.Column(db.Date, nullable=False)
+    orders = db.Column(db.Integer, nullable=False, default=0)
+    cents = db.Column(db.Integer, nullable=False, default=0)
+    measured_at = db.Column(db.Date)
+
+
+class Reach(db.Model):
+    """Who a creator brought in, direct and down the chain, and how many of
+    them are activated (a reading session over two minutes, manual ones
+    included). `chain` is everyone invited by someone they invited, to any
+    depth, stopping at the next creator on file, so nobody counts twice. A
+    chain belongs to the campaign its first invite fell in, whenever the rest
+    happened. campaign_id None is all time — the figure for totals across
+    campaigns, whose dates overlap."""
+
+    __tablename__ = "reach"
+    __table_args__ = (db.UniqueConstraint("creator_id", "campaign_id"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    creator_id = db.Column(db.Integer, db.ForeignKey("creators.id"), nullable=False)
+    campaign_id = db.Column(db.Integer, db.ForeignKey("campaigns.id"))
+    direct = db.Column(db.Integer, nullable=False, default=0)
+    direct_active = db.Column(db.Integer, nullable=False, default=0)
+    chain = db.Column(db.Integer, nullable=False, default=0)
+    chain_active = db.Column(db.Integer, nullable=False, default=0)
+    measured_at = db.Column(db.Date)
+
+
+class CostAssumption(db.Model):
+    """One editable input to the fully loaded cost (costs.FIELDS). The values
+    are Erin's and live only here, never in the code: the repo is public."""
+
+    __tablename__ = "cost_assumptions"
+
+    key = db.Column(db.String(80), primary_key=True)
+    value = db.Column(db.String(200))
+    updated_at = db.Column(db.DateTime)

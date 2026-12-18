@@ -72,6 +72,15 @@
       </div>
     </div>
     {% endif %}
+    {% if loaded_total %}
+    <div class="stat">
+      <div class="stat-label">Fully loaded CAC</div>
+      <div class="stat-value">{{ (loaded_total.per_active | money) if loaded_total.per_active is not none else "—" }}</div>
+      <div class="stat-note" title="Fees, device share, gifted books and time, divided by everyone they brought in who went on to read (people invited by their invitees included)">
+        {{ loaded_total.cost | money }} ÷ {{ loaded_total.active | thousands }} activated users · <a href="{{ url_for('cac_page') }}">how it's worked out</a>
+      </div>
+    </div>
+    {% endif %}
     <div class="stat">
       <div class="stat-label">Engagement</div>
       <div class="stat-value">{{ campaign.total_engagement | compact }}</div>
@@ -95,7 +104,7 @@
   <div class="sortbar">
     <span class="sortbar-label">Sort</span>
     {% for key, (label, _) in sorts.items() %}
-      {% set default_dir = 'asc' if key in ('name', 'cac') else 'desc' %}
+      {% set default_dir = 'asc' if key in ('name', 'cac', 'loaded') else 'desc' %}
       {% set flipped = 'asc' if direction == 'desc' else 'desc' %}
       {% set next_dir = flipped if sort == key else default_dir %}
       <a class="chip {{ 'is-active' if sort == key }}"
@@ -155,6 +164,10 @@
         <span title="The payment includes a bonus for referrals in the 14 days after their first post; it's counted once that window closes"><b>—</b> CAC · {% if cac.counted_after %}after {{ cac.counted_after | shortdate }}{% else %}not dated yet{% endif %}</span>
         {% endif %}
       </p>
+      {% endif %}
+      {% set full = loaded.get(g.creator.id) %}
+      {% if full %}
+      <p class="ugc-cac"><span title="{{ full.cost | money }}: fees {{ full.fees | money }}, device {{ full.device | money }}, books {{ full.books | money }}, time {{ full.time | money }} ÷ {{ full.active }} activated users"><b>{{ (full.per_active | money) if full.per_active is not none else "—" }}</b> fully loaded{% if full.per_active is none %} · no activated users{% endif %}</span></p>
       {% endif %}
     </a>
     {% else %}

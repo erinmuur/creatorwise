@@ -204,18 +204,22 @@ def push(remote, root, database, apply_changes, prune, say=print):
             "and replacing it could lose ones entered there.")
         return diff, failures
     synced = synced or {}
-    if synced.get("rows") or synced.get("payments"):
+    if synced.get("rows") or synced.get("payments") or synced.get("assumptions"):
+        import costs
         import payments
         conn = sqlite3.connect(database)
         try:
             taken = payments.merge_rows(conn, synced.get("rows") or [])
             marked = payments.merge_payments(conn, synced.get("payments") or [])
+            costed = costs.merge_assumptions(conn, synced.get("assumptions") or [])
         finally:
             conn.close()
         if taken:
             say(f"Kept {taken} payment detail edit(s) made on the live site.")
         if marked:
             say(f"Kept {marked} payment status change(s) made on the live site.")
+        if costed:
+            say(f"Kept {costed} cost assumption(s) edited on the live site.")
 
     with tempfile.TemporaryDirectory() as scratch:
         copy = snapshot(database, os.path.join(scratch, "creatorwise.db"))

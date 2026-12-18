@@ -43,6 +43,23 @@
       </div>
     </div>
 
+    {% if lifetime.cost %}
+    <div class="section">
+      <h2 class="section-title">Lifetime CAC</h2>
+      <div class="panel">
+        <div class="stat-row">
+          <div class="stat"><div class="stat-label">Per activated user</div><div class="stat-value">{{ (lifetime.per_active | money) if lifetime.per_active is not none else "—" }}</div>
+            <div class="stat-note">{{ lifetime.active | thousands }} activated</div></div>
+          <div class="stat"><div class="stat-label">Per sign-up</div><div class="stat-value">{{ (lifetime.per_signup | money) if lifetime.per_signup is not none else "—" }}</div>
+            <div class="stat-note">{{ lifetime.direct | thousands }} direct + {{ lifetime.chain | thousands }} they invited</div></div>
+          <div class="stat"><div class="stat-label">Total cost</div><div class="stat-value">{{ lifetime.cost | money }}</div>
+            <div class="stat-note">fees {{ lifetime.fees | money }} · device {{ lifetime.device | money }} · books {{ lifetime.books | money }} · time {{ lifetime.time | money }}</div></div>
+        </div>
+        <p class="row-sub" style="margin: var(--space-16) 0 0">Everything they've cost and everyone they've brought in, whether or not they posted.{% for c in missing_fees %} Too low for now: {{ c.name }} fees aren't counted yet.{% endfor %} <a href="{{ url_for('cac_page') }}">How it's worked out</a></p>
+      </div>
+    </div>
+    {% endif %}
+
     <div class="section">
       <h2 class="section-title">Campaigns</h2>
       <div class="panel panel-flush">

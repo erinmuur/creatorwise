@@ -162,10 +162,12 @@ def payment_details():
     """The one thing edited on the live site rather than the Mac. Read back
     by tools/push_data.py before every upload; behind SYNC_TOKEN like the
     rest of this blueprint."""
+    import costs
     import payments
     from models import Payment, PaymentDetails
     return jsonify(rows=payments.as_rows(PaymentDetails.query.all()),
-                   payments=payments.payment_rows(Payment.query.all()))
+                   payments=payments.payment_rows(Payment.query.all()),
+                   assumptions=costs.assumption_rows())
 
 
 @bp.route("/api/data/file/<path:relpath>", methods=["PUT"])

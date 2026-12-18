@@ -22,7 +22,7 @@ os.environ.update(
 import app as appmod  # noqa: E402
 import costs  # noqa: E402
 from models import (Campaign, Creator, CreatorEmail, Device, GiftedBooks,  # noqa: E402
-                    Participation, Payment, Reach, db)
+                    Participation, Payment, Reach, UgcPiece, db)
 from tools import load_devices, refresh_cac  # noqa: E402
 from tools.refresh_all_referrals import RefusedFile  # noqa: E402
 
@@ -127,6 +127,41 @@ class CostTests(Base):
         self.assertEqual(sum(t.active for t in m.lifetime.values()), m.everyone.active)
         self.assertEqual(m.everyone.cost, u.cost + sum(m.total(c).cost for c in m.campaigns))
 
+    def test_a_referral_belongs_to_the_latest_campaign_posted_for(self):
+        def post(creator, campaign, *days):
+            for day in days:
+                db.session.add(UgcPiece(creator_id=creator.id, campaign_id=campaign.id, title="t", posted_on=day))
+            db.session.commit()
+        # Posted for the second campaign late: the first keeps them until then.
+        post(self.bea, self.one, date(2026, 1, 20), None)
+        post(self.bea, self.two, date(2026, 5, 9), date(2026, 4, 12))
+        credits = costs.credits()
+        self.assertEqual(credits[self.bea.id], [(None, self.one.id), (date(2026, 4, 12), self.two.id)])
+        self.assertNotIn(self.pax.id, credits)                 # contacted, never posted
+        # An undated post counts from the campaign's start.
+        kit = self.creator("Kit Rowe", {self.two: "content_delivered", self.three: "content_delivered"})
+        post(kit, self.three, None)
+        self.assertEqual(costs.credits()[kit.id], [(None, self.two.id), (date(2026, 7, 1), self.three.id)])
+        # Unprompted posts keep what they brought in; the recruit gets the rest.
+        plug = self.creator("Wren Vale", {self.organic: "content_delivered", self.two: "content_delivered"})
+        post(plug, self.organic, date(2026, 2, 1))
+        self.assertEqual(costs.credits()[plug.id], [(None, self.organic.id), (date(2026, 4, 1), self.two.id)])
+        solo = self.creator("Solo Reed", {self.one: "opted_in", self.organic: "content_delivered"})
+        post(solo, self.organic, date(2026, 2, 3))
+        self.assertEqual(costs.credits()[solo.id], [(date(2026, 2, 3), self.organic.id)])
+        db.session.add_all([
+            Reach(creator_id=plug.id, campaign_id=None, direct=50, chain=5),
+            Reach(creator_id=plug.id, campaign_id=self.organic.id, direct=46, chain=5),
+            Reach(creator_id=plug.id, campaign_id=self.two.id, direct=4)])
+        db.session.commit()
+        m = costs.build()
+        self.assertEqual((m.total(self.two).signups, m.everyone.signups, m.organic.signups), (4, 4, 51))
+        self.assertEqual(m.lifetime[plug.id].signups, 55)
+        # An uncounted campaign is never credited.
+        self.one.slug = "bookwise-stickers-beta"
+        db.session.commit()
+        self.assertEqual(costs.credits()[self.bea.id], [(None, self.two.id)])
+
     def test_split(self):
         self.assertEqual(costs.split(100, 1, 30), [100])
         self.assertEqual(costs.split(100, 3), [34, 33, 33])
@@ -197,8 +232,9 @@ class LoaderTests(Base):
             db.session.add(CreatorEmail(creator_id=c.id, address="both@example.com"))
         db.session.commit()
         self.assertEqual([a for _i, a in refresh_cac.own_addresses()], ["bea@example.com", "pax@example.com"])
-        sql = refresh_cac.reach_sql(date(2026, 4, 5))
-        self.assertIn(f"c{self.two.id}_20260401_20260405", sql)
+        sql = refresh_cac.reach_sql()
+        self.assertIn(f"c{self.two.id}_credited", sql)
+        self.assertIn(f"({self.bea.id},{self.two.id},DATE '2026-04-01')", sql)
         self.assertNotIn("both@example.com", sql)
 
     def test_results_must_add_up(self):

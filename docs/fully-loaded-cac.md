@@ -34,16 +34,22 @@ opted in but didn't post, belong to no campaign. They have their own line,
 
 ## The people
 
-- **Referrals** are people who signed up with the creator's invite code during
-  the campaign (direct), plus everyone those people invited, and so on. A chain belongs to
-  the campaign its first invite fell in, and stops at the next creator, so
-  nobody is counted twice within a campaign.
+- **Referrals** are people who signed up with the creator's invite code
+  (direct), plus everyone those people invited, and so on, stopping at the next
+  creator.
+- **Each one counts toward one campaign**: the latest the creator had posted
+  for when the person signed up, until the creator posts for the next. If they
+  hadn't posted yet, it's the first campaign they go on to post for. People
+  invited further down follow the first invite. The campaign's own dates don't
+  matter, so a campaign keeps its late referrals and its figure is "to date".
+- Creators are paid for the two weeks after their post. That sets the fee and
+  not which referrals count here.
 - They count when they sign up, whether or not they go on to read. The page
   also says how many are **activated**: at least one reading session over two
   minutes, including ones logged by hand. The cost isn't divided by it.
-- Campaign dates can overlap, so a person can count in two campaigns. The
-  overall figure counts each person once.
-- Creators who posted unprompted cost nothing and are left out.
+- The campaigns and "Didn't post" add up to the overall figure.
+- Creators who posted unprompted cost nothing and are left out. If one is
+  recruited later, the people their unprompted posts brought in stay out too.
 
 ## Lifetime CAC
 

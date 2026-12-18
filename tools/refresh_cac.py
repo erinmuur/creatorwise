@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import costs  # noqa: E402
 from models import Creator, CreatorEmail, GiftedBooks, Reach, db  # noqa: E402
-from tools.refresh_all_referrals import RefusedFile, _day, _quote, windows  # noqa: E402
+from tools.refresh_all_referrals import RefusedFile, _day, _quote  # noqa: E402
 
 ACCOUNTS = os.path.join("data", "creator-accounts.json")
 ACTIVE_SECONDS = 120
@@ -52,20 +52,24 @@ def own_addresses():
     return sorted((next(iter(ids)), a) for a, ids in held.items() if len(ids) == 1)
 
 
-def reach_sql(today):
-    counted, _ = windows(costs.campaigns(), today)
-    names = ["all_time"] + [f"c{c.id}_{start:%Y%m%d}_{end:%Y%m%d}" for c, start, end in counted]
-    flags = ", ".join(["TRUE AS w0"] + [
-        f"origin >= DATE '{start}' AND origin < DATE '{end + timedelta(days=1)}' AS w{i}"
-        for i, (_c, start, end) in enumerate(counted, 1)])
+def reach_sql():
+    credits = costs.credits()
+    used = sorted({cid for rows in credits.values() for _day, cid in rows})
+    names = ["all_time"] + [f"c{cid}_credited" for cid in used]
+    tests = ["TRUE"] + [f"camp = {cid}" for cid in used]
+    # Who is credited from when; the first campaign takes everyone before it.
+    own = ",".join(f"({creator},{cid},DATE '{day or '2000-01-01'}')"
+                   for creator, rows in sorted(credits.items()) for day, cid in rows) \
+        or "(0,0,DATE '2000-01-01')"
     # Each cell is direct/direct activated/chain/chain activated.
     cells = ",\n ".join(
-        "concat_ws('/', " + ", ".join(f"count(*) FILTER (WHERE {who} AND w{i})"
+        "concat_ws('/', " + ", ".join(f"count(*) FILTER (WHERE {who} AND {test})"
                                       for who in ("d", "d AND a", "NOT d", "NOT d AND a"))
-        + f") AS {name}" for i, name in enumerate(names))
+        + f") AS {name}" for name, test in zip(names, tests))
     blanks = ", ".join(["NULL"] * len(names))
     people = ",".join(f"({i},{_quote(a)})" for i, a in own_addresses())
     return f"""WITH RECURSIVE who(cid, email) AS (VALUES {people}),
+own(cid, camp, since) AS (VALUES {own}),
 acct AS (SELECT w.cid, u.id AS uid, p.id AS pid FROM who w
  JOIN auth_user u ON lower(u.email) = w.email JOIN main_profile p ON p.user_id = u.id),
 edges AS (SELECT c.profile_id AS parent, x.redeemer_id AS child, x.redeemed_at AS at
@@ -76,7 +80,7 @@ tree AS (SELECT a.cid, e.child, e.at AS origin, 1 AS depth FROM acct a JOIN edge
  WHERE t.depth < 50 AND t.child NOT IN (SELECT pid FROM acct)),
 seen AS (SELECT t.cid, t.depth = 1 AS d, EXISTS (SELECT 1 FROM bookwise_readingsession s
  WHERE s.bookwise_profile_id = t.child AND s.deleted_at IS NULL AND s.total_time_seconds > {ACTIVE_SECONDS}) AS a,
- {flags} FROM tree t)
+ (SELECT o.camp FROM own o WHERE o.cid = t.cid AND o.since <= t.origin ORDER BY o.since DESC, o.camp DESC LIMIT 1) AS camp FROM tree t)
 SELECT coalesce(cid, 0) AS cid, NULL AS accounts, {cells} FROM seen GROUP BY ROLLUP (cid)
 UNION ALL SELECT -1, (SELECT string_agg(cid || ':' || uid, ',' ORDER BY cid, uid) || '=' || count(*) || '/' || sum(uid) FROM acct), {blanks}
 ORDER BY 1 LIMIT 10000
@@ -194,7 +198,7 @@ def main(argv=None):
             return 0
         if args.reach_sql:
             with open(args.reach_sql, "w") as handle:
-                handle.write(reach_sql(today))
+                handle.write(reach_sql())
             print(f"Query written to {args.reach_sql} — run it with query_readwise")
             return 0
         if args.books_sql:

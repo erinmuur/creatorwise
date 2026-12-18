@@ -77,7 +77,7 @@
       <div class="stat-label">Fully loaded CAC</div>
       <div class="stat-value">{{ (loaded_total.per_signup | money) if loaded_total.per_signup is not none else "—" }}</div>
       <div class="stat-note" title="Fees, device share, gifted books and time, divided by everyone they brought in who went on to read (people invited by their invitees included)">
-        {{ loaded_total.cost | money }} ÷ {{ loaded_total.signups | thousands }} referrals ({{ loaded_total.direct | thousands }} direct + {{ loaded_total.chain | thousands }} they invited) · <a href="{{ url_for('cac_page') }}">how it's worked out</a>
+        {{ loaded_total.cost | money }} ÷ {{ loaded_total.signups | thousands }} referrals ({{ loaded_total.direct | thousands }} direct + {{ loaded_total.chain | thousands }} they invited) credited to it so far · <a href="{{ url_for('cac_page') }}">how it's worked out</a>
       </div>
     </div>
     {% endif %}

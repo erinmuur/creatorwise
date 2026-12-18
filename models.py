@@ -1411,9 +1411,9 @@ class Reach(db.Model):
     them are activated (a reading session over two minutes, manual ones
     included). `chain` is everyone invited by someone they invited, to any
     depth, stopping at the next creator on file, so nobody counts twice. A
-    chain belongs to the campaign its first invite fell in, whenever the rest
-    happened. campaign_id None is all time — the figure for totals across
-    campaigns, whose dates overlap."""
+    person belongs to one campaign: the latest the creator had posted for when
+    the chain's first invite was used (costs.credits). campaign_id None is all
+    time, which for anyone who has posted is the sum of their campaigns."""
 
     __tablename__ = "reach"
     __table_args__ = (db.UniqueConstraint("creator_id", "campaign_id"),)

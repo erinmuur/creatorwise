@@ -13,6 +13,13 @@ with the director of operations:
 - **A campaign counts only creators who posted for it** (Erin, 2026-12-18):
   their costs and their people. "Joined" below means posted. Organic Plugs
   isn't a campaign here: nobody is recruited or paid for it.
+- **A referral belongs to one campaign** (Erin, 2026-12-18): the latest one the
+  creator had posted for when the person signed up, until they post for the
+  next. Before any post, it's the first campaign they go on to post for. See
+  `credits`; tools/refresh_cac.py counts by it. Campaign dates don't enter
+  into it, so campaigns and "didn't post" add up to the overall figure.
+  People from a recruited creator's unprompted posts are organic: left out of
+  both, but in that creator's lifetime figure.
 - **Device**: split over the campaigns they joined from the one running (or
   next) when it was sent. Always adds up to 100% — one campaign takes it all,
   and a second one re-splits it. Even by default; `device_first_share` gives
@@ -63,6 +70,36 @@ def history():
 def campaigns():
     """The ones CAC is worked out for."""
     return [c for c in history() if c.slug not in NOT_COUNTED]
+
+
+def credits():
+    """{creator id: [(date, campaign id)]}, oldest first: from which day each
+    campaign they posted for is credited with the people they bring in. The
+    first has no date: it takes everyone before it too. A campaign whose posts
+    are all undated counts from its own start.
+
+    Organic Plugs takes part, so what somebody's unprompted posts brought in
+    isn't credited to the campaign they were recruited for later. Someone with
+    unprompted posts alone keeps the date: if we recruited them, whoever they
+    brought in before it is "didn't post"."""
+    out = {}
+    organic = {c.id for c in Campaign.query.all() if c.is_organic}
+    order = sorted(campaigns() + [c for c in Campaign.query.all() if c.is_organic],
+                   key=lambda c: (c.starts_on or date.max, c.id))
+    for creator in Creator.query.all():
+        posted = {p.campaign_id for p in creator.participations if p.status in POSTED}
+        rows = []
+        for i, c in enumerate(order):
+            if c.id in posted:
+                days = [u.posted_on for u in creator.all_pieces if u.campaign_id == c.id and u.posted_on]
+                rows.append((min(days, default=c.starts_on) or date.max, i, c.id))
+        if rows:
+            rows.sort()
+            dated = [(day, cid) for day, _i, cid in rows]
+            if any(cid not in organic for _day, cid in dated):
+                dated[0] = (None, dated[0][1])
+            out[creator.id] = dated
+    return out
 
 
 # --- assumptions ---------------------------------------------------------------
@@ -338,15 +375,25 @@ def build(values=None):
         if p.campaign_id in ids and p.creator:
             line(p.campaign_id, p.creator).fees += p.total_cents
 
-    for r in Reach.query.all():
+    reach = Reach.query.all()
+    # What recruited creators' unprompted posts brought in: organic, not theirs
+    # as a recruit.
+    organic_ids = {c.id for c in Campaign.query.all() if c.is_organic}
+    unprompted = {r.creator_id: r for r in reach
+                  if r.campaign_id in organic_ids and r.creator_id in recruited}
+    for r in reach:
         model.measured_at = max(filter(None, (model.measured_at, r.measured_at)), default=None)
         people = Tally(direct=r.direct, direct_active=r.direct_active,
                        chain=r.chain, chain_active=r.chain_active)
         if r.campaign_id is None:
             # Organic creators cost nothing, so their people would only
             # flatter the total: kept apart.
-            (model.everyone if r.creator_id in recruited else model.organic).add(people)
             model.lifetime[r.creator_id].add(people)
+            if (free := unprompted.get(r.creator_id)) is not None:
+                for name in ("direct", "direct_active", "chain", "chain_active"):
+                    setattr(people, name, getattr(people, name) - getattr(free, name))
+                    setattr(model.organic, name, getattr(model.organic, name) + getattr(free, name))
+            (model.everyone if r.creator_id in recruited else model.organic).add(people)
             if r.creator_id in recruited and r.creator_id not in posted:
                 model.unassigned.add(people)
         elif r.campaign_id in ids:

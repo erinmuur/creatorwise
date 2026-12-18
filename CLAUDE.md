@@ -230,6 +230,11 @@ window every participant has 0 redemptions — because no participant had an
 invite code yet: the earliest was created 2026-06-05. The 24 (now 23) zero rows are
 stored with that window. Don't go looking for more.
 
+**Campaign dates now (Erin, 2026-12-18): Softlaunch Jul 1 – Oct 27 2026,
+Announcement Oct 28 – Dec 13 2026, Year End ("Launch Campaign" in Erin's
+words) Dec 14 2026 – Jan 20 2027.** Back to back, no overlap. These replace
+every earlier date in this file; older totals were counted over the old ones.
+
 Campaign dates (from Erin, 2026-11-10): Stickers Beta Oct 1 2025 – Mar 31
 2026, Softlaunch Jul 1 – Oct 1 2026, Announcement Oct 28 – Dec 1 2026
 (`active` until then). Referral windows match them. Only participants are
@@ -864,8 +869,8 @@ guide: `docs/content-by-email.md`.
 
 ## Recruiting by email (Year End Campaign)
 
-**Year End Campaign** (`year-end-campaign`, created 2026-11-24): Dec 8 2026 –
-Jan 31 2027, status `planned` until it starts. Terms, from Erin's outreach
+**Year End Campaign** (`year-end-campaign`, created 2026-11-24): Dec 14 2026 –
+Jan 20 2027 (first Dec 8 – Jan 31; changed by Erin 2026-12-18). Terms, from Erin's outreach
 email: $100 base + $5 per sign-up in the 2 weeks after posting, plus $100 at
 50K views or $500 at 250K. It is **not in `payments.PAY_RULES` yet** — the
 view bonus needs engagement readings, which nothing loads automatically.
@@ -1062,6 +1067,11 @@ It sits beside `cac_for` / `blended_cac`, which are unchanged.
 - **Divided by referrals, not activated users** (Erin, 2026-12-18): direct plus
   everyone they invited (`per_signup`), with direct-only (`per_direct`) beside
   it. Activated users are still counted. The target was set per activated user.
+- **Each referral counts in one campaign**, the latest the creator had posted
+  for when the person signed up (before any post: the first they go on to post
+  for), whatever the campaign's dates (Erin, 2026-12-18; `costs.credits`). Pay
+  still runs on 14 days from the post. So the CAC referral counts differ from
+  the campaign pages' Referrals, which go by the campaign's dates.
 - Inputs are tables: `devices`, `gifted_books`, `reach`, `cost_assumptions`.
   Erin's rate, minutes, the target and the company cards' last 4 live **only
   in the database** — never put them in this repo. Assumptions are editable on

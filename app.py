@@ -338,12 +338,12 @@ def campaign_detail(slug):
                    reverse=reverse)
         groups = known + sorted(rest, key=lambda g: g.creator.name.lower())
     elif sort == "loaded":
-        def per_active(g):
+        def per_referral(g):
             row = loaded.get(g.creator.id)
-            return row.per_active if row else None
-        known = [g for g in groups if per_active(g) is not None]
-        rest = [g for g in groups if per_active(g) is None]
-        known.sort(key=lambda g: (per_active(g), g.creator.name.lower()), reverse=reverse)
+            return row.per_signup if row else None
+        known = [g for g in groups if per_referral(g) is not None]
+        rest = [g for g in groups if per_referral(g) is None]
+        known.sort(key=lambda g: (per_referral(g), g.creator.name.lower()), reverse=reverse)
         groups = known + sorted(rest, key=lambda g: g.creator.name.lower())
     else:
         groups = sorted(groups, key=CREATOR_SORTS[sort][1], reverse=reverse)
@@ -410,9 +410,9 @@ def creators():
         "delivered": lambda c: -c.delivered_count,
     }
     lifetime = costs.build().lifetime
-    # Cheapest first; nobody activated, or nothing spent, goes last.
-    keys["cac"] = lambda c: (not lifetime[c.id].cost or lifetime[c.id].per_active is None,
-                             lifetime[c.id].per_active or 0, c.name.lower())
+    # Cheapest first; no referrals, or nothing spent, goes last.
+    keys["cac"] = lambda c: (not lifetime[c.id].cost or lifetime[c.id].per_signup is None,
+                             lifetime[c.id].per_signup or 0, c.name.lower())
     items.sort(key=keys.get(sort, keys["referrals"]))
     # The filtering itself happens in the page, as you type. `q` only travels
     # in the URL so a search survives a re-sort, a reload or a shared link.

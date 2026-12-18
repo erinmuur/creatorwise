@@ -66,7 +66,7 @@
         <td class="num">{{ c.delivered_count }}</td>
         <td class="num">{{ c.total_referrals | thousands }}</td>
         {% set life = lifetime[c.id] %}
-        <td class="num">{% if life.cost and life.per_active is not none %}<span title="{{ life.cost | money }} ÷ {{ life.active }} activated users">{{ life.per_active | money }}</span>{% elif life.cost %}<span class="muted" title="Cost {{ life.cost | money }}, no activated users yet">—</span>{% endif %}</td>
+        <td class="num">{% if life.cost and life.per_signup is not none %}<span title="{{ life.cost | money }} ÷ {{ life.signups }} referrals">{{ life.per_signup | money }}</span>{% elif life.cost %}<span class="muted" title="Cost {{ life.cost | money }}, no referrals yet">—</span>{% endif %}</td>
       </tr>
       {% else %}
       <tr><td colspan="{{ platforms | length + 5 }}" class="empty">No creators yet.</td></tr>

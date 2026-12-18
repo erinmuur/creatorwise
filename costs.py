@@ -1,7 +1,10 @@
 """Fully loaded CAC: what a creator really cost, over who they brought in.
 
 cost  = fees + device share + gifted books + Erin's time
-users = direct sign-ups + everyone those people invited, counted when activated
+CAC   = cost / referrals: direct ones + everyone those people went on to invite
+
+Per referral, not per activated user (Erin, 2026-12-18). The direct-only figure
+is shown beside it, and activated users are still counted, but not divided by.
 
 `Campaign.cac_for` / `blended_cac` stay as they were (fees ÷ direct
 sign-ups). This module adds the rest. Agreed on 2026-12-18 from Erin's call
@@ -183,8 +186,8 @@ class Tally:
         return round(self.cost / self.signups) if self.signups else None
 
     @property
-    def per_active(self):
-        return round(self.cost / self.active) if self.active else None
+    def per_direct(self):
+        return round(self.cost / self.direct) if self.direct else None
 
 
 @dataclass

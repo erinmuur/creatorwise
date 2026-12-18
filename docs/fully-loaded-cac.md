@@ -1,10 +1,11 @@
 # How fully loaded CAC is worked out
 
 The dashboard's CAC page answers: for everything we spend on creators, what
-does each new reader cost?
+does each person they refer cost?
 
 **Cost = fees + devices + gifted books + time.**
-**Fully loaded CAC = cost ÷ activated users.** The page shows cost ÷ sign-ups too.
+**Fully loaded CAC = cost ÷ referrals**, counting direct referrals and everyone
+those people went on to invite. The page also shows cost ÷ direct referrals.
 
 The Stickers Beta isn't counted at all, because it wasn't meant to bring in
 users: not its payments, time, books, or its share of a device.
@@ -33,12 +34,13 @@ opted in but didn't post, belong to no campaign. They have their own line,
 
 ## The people
 
-- **Sign-ups** are people who used the creator's invite code during the
-  campaign, plus everyone those people invited, and so on. A chain belongs to
+- **Referrals** are people who signed up with the creator's invite code during
+  the campaign (direct), plus everyone those people invited, and so on. A chain belongs to
   the campaign its first invite fell in, and stops at the next creator, so
   nobody is counted twice within a campaign.
-- **Activated** means at least one reading session over two minutes, including
-  ones logged by hand.
+- They count when they sign up, whether or not they go on to read. The page
+  also says how many are **activated**: at least one reading session over two
+  minutes, including ones logged by hand. The cost isn't divided by it.
 - Campaign dates can overlap, so a person can count in two campaigns. The
   overall figure counts each person once.
 - Creators who posted unprompted cost nothing and are left out.
@@ -51,7 +53,7 @@ readers without posting, and this is where that shows.
 
 ## Reading it
 
-The original CAC (fees ÷ direct sign-ups) is still on each campaign page. Each
+The original CAC (fees ÷ direct referrals) is still on each campaign page. Each
 campaign is also broken down into new and returning creators, and creators
 with and without a device, because someone whose device is already paid for
 looks cheaper the second time.

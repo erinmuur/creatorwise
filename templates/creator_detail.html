@@ -48,10 +48,9 @@
       <h2 class="section-title">Lifetime CAC</h2>
       <div class="panel">
         <div class="stat-row">
-          <div class="stat"><div class="stat-label">Per activated user</div><div class="stat-value">{{ (lifetime.per_active | money) if lifetime.per_active is not none else "—" }}</div>
-            <div class="stat-note">{{ lifetime.active | thousands }} activated</div></div>
-          <div class="stat"><div class="stat-label">Per sign-up</div><div class="stat-value">{{ (lifetime.per_signup | money) if lifetime.per_signup is not none else "—" }}</div>
+          <div class="stat"><div class="stat-label">Per referral</div><div class="stat-value">{{ (lifetime.per_signup | money) if lifetime.per_signup is not none else "—" }}</div>
             <div class="stat-note">{{ lifetime.direct | thousands }} direct + {{ lifetime.chain | thousands }} they invited</div></div>
+          <div class="stat"><div class="stat-label">Per direct referral</div><div class="stat-value">{{ (lifetime.per_direct | money) if lifetime.per_direct is not none else "—" }}</div></div>
           <div class="stat"><div class="stat-label">Total cost</div><div class="stat-value">{{ lifetime.cost | money }}</div>
             <div class="stat-note">fees {{ lifetime.fees | money }} · device {{ lifetime.device | money }} · books {{ lifetime.books | money }} · time {{ lifetime.time | money }}</div></div>
         </div>

@@ -33,7 +33,7 @@ _(Project purpose: fill this in — it's the most useful line in this file.)_
 | `tools/transcribe_media.py` | local Whisper transcripts; Vision OCR for slides |
 | `datasync.py` | token-guarded upload endpoints for `data/` (see below) |
 | `payments.py` | creators' payment details: form checks, and merging live-site edits back |
-| `costs.py` | fully loaded CAC: devices, gifted books, time, activated users |
+| `costs.py` | fully loaded CAC: devices, gifted books, time, over referrals |
 | `tools/load_devices.py` | e-readers sent, from the vendor order sheet |
 | `tools/refresh_cac.py` | sign-up chains, activation and gifted books, by query hand-off |
 | `tools/import_invoices.py` | Erin runs it: payment details from creators' PDF invoices (masked preview, `--apply`) |
@@ -1059,6 +1059,9 @@ The CAC page (2026-12-18, from Erin's call with the director of operations).
 The logic in plain English is `docs/fully-loaded-cac.md`; `costs.py` has it.
 It sits beside `cac_for` / `blended_cac`, which are unchanged.
 
+- **Divided by referrals, not activated users** (Erin, 2026-12-18): direct plus
+  everyone they invited (`per_signup`), with direct-only (`per_direct`) beside
+  it. Activated users are still counted. The target was set per activated user.
 - Inputs are tables: `devices`, `gifted_books`, `reach`, `cost_assumptions`.
   Erin's rate, minutes, the target and the company cards' last 4 live **only
   in the database** — never put them in this repo. Assumptions are editable on
@@ -1080,8 +1083,9 @@ It sits beside `cac_for` / `blended_cac`, which are unchanged.
   2026, so anything sent to the Stickers cohort in 2025 is missing.
 - Books: three cards were each shared by dozens of unrelated accounts, so all
   three count as company cards (confirmed by Erin, 2026-12-18).
-- `refresh_cac.py` is run by hand (two queries, the second needs the first's
-  account list). **The scheduled referral job doesn't run it.**
+- `refresh_cac.py` runs in the scheduled referral job, three times a day since
+  2026-12-18 (two queries, the second needs the first's account list). If it
+  fails, the job still uploads the referrals and the last CAC inputs stand.
 - Year End Campaign fees aren't in `PAY_RULES`, so its figure is too low.
 
 ## The mail scanner

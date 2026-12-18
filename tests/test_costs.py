@@ -122,7 +122,7 @@ class CostTests(Base):
         self.assertEqual(m.everyone.signups, 3)
         # Lifetime figures see them anyway, and add up to the whole.
         life = m.lifetime[idle.id]
-        self.assertEqual((life.device, life.time, life.signups, life.per_active), (7000, 1500, 3, 8500))
+        self.assertEqual((life.device, life.time, life.signups, life.per_signup), (7000, 1500, 3, 2833))
         self.assertEqual(sum(t.cost for t in m.lifetime.values()), m.everyone.cost)
         self.assertEqual(sum(t.active for t in m.lifetime.values()), m.everyone.active)
         self.assertEqual(m.everyone.cost, u.cost + sum(m.total(c).cost for c in m.campaigns))
@@ -159,8 +159,8 @@ class CostTests(Base):
         m = costs.build()
         self.assertEqual((m.everyone.signups, m.everyone.active, m.organic.direct), (12, 5, 50))
         one = m.total(self.one)
-        self.assertEqual((one.cost, one.per_active, one.per_signup), (16000, 3200, 1455))
-        self.assertIsNone(m.total(self.three).per_active)
+        self.assertEqual((one.cost, one.per_signup, one.per_direct), (16000, 1455, 1778))
+        self.assertIsNone(m.total(self.three).per_signup)
 
     def test_assumptions_are_checked(self):
         clean, errors = costs.check({"hourly_rate": "$70", "minutes:two": "", "target_cac": "lots", "x": "1"})

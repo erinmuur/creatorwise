@@ -40,6 +40,7 @@ with the director of operations:
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
+from typing import NamedTuple
 
 from models import (Campaign, CostAssumption, Creator, Device, GiftedBooks,
                     Payment, Reach, db)
@@ -236,6 +237,14 @@ class Line(Tally):
     has_device: bool = False
 
 
+class Refs(NamedTuple):
+    """A referral count for display. all_in None: only the by-date count
+    exists, for a campaign CAC leaves out or before the first measurement."""
+    direct: int | None
+    all_in: int | None = None
+    note: str = ""
+
+
 @dataclass
 class Model:
     campaigns: list
@@ -247,6 +256,46 @@ class Model:
     # posted or not. Adds up to `everyone` plus `organic`.
     lifetime: dict = field(default_factory=lambda: defaultdict(Tally))
     measured_at: object = None
+    unprompted: dict = field(default_factory=dict)   # organic campaign id -> {creator id: Tally}
+    posters: set = field(default_factory=set)        # creators some campaign is credited for
+
+    # What the pages show. Each person is in one campaign and one creator's
+    # count, so these add up; the by-date counts (Campaign.total_referrals)
+    # overlap with Organic Plugs and don't.
+
+    def campaign_refs(self, campaign):
+        if self.measured_at and campaign.id in self.lines:
+            t = self.total(campaign)
+        elif self.measured_at and campaign.id in self.unprompted:
+            t = Tally()
+            for row in self.unprompted[campaign.id].values():
+                t.add(row)
+        else:
+            return Refs(campaign.total_referrals)
+        return Refs(t.direct, t.signups)
+
+    def creator_refs(self, creator):
+        """Everyone they've ever brought in, posted or not."""
+        if not self.measured_at:
+            return Refs(creator.total_referrals)
+        t = self.lifetime.get(creator.id) or Tally()
+        return Refs(t.direct, t.signups)
+
+    def in_campaign(self, campaign, creators, by_date):
+        """What these creators' posts brought one campaign. `by_date` is the
+        older count, used where this one doesn't apply."""
+        rows = self.lines.get(campaign.id, self.unprompted.get(campaign.id))
+        if not self.measured_at or rows is None:
+            return Refs(by_date)
+        posted = [c for c in creators
+                  if any(p.campaign_id == campaign.id and p.status in POSTED for p in c.participations)]
+        if posted:
+            found = [rows[c.id] for c in posted if c.id in rows]
+            return Refs(sum(t.direct for t in found), sum(t.signups for t in found))
+        if any(c.id in self.posters for c in creators):
+            return Refs(None, None, "Counted toward the campaign they posted for")
+        return Refs(by_date, None, "Signed up during this campaign. Not in its total, "
+                                   "because the creator hasn't posted")
 
     def line(self, campaign, creator):
         return self.lines.get(campaign.id, {}).get(creator.id)
@@ -326,11 +375,15 @@ def build(values=None):
     for g in GiftedBooks.query.all():
         gifts[g.creator_id].append(g)
 
+    organic_ids = {c.id for c in Campaign.query.all() if c.is_organic}
+    model.unprompted = {cid: {} for cid in organic_ids}
     recruited, posted = set(), set()
     for creator in Creator.query.all():
         if any(p.campaign_id in ids for p in creator.participations):
             recruited.add(creator.id)
         status = {p.campaign_id: p.status for p in creator.participations}
+        if any(s in POSTED and cid in ids | organic_ids for cid, s in status.items()):
+            model.posters.add(creator.id)
         # Anyone who was in an uncounted campaign keeps its share out of the rest.
         joined = [c for c in order
                   if status.get(c.id) in (POSTED if c.id in ids else OPTED_IN)]
@@ -378,7 +431,6 @@ def build(values=None):
     reach = Reach.query.all()
     # What recruited creators' unprompted posts brought in: organic, not theirs
     # as a recruit.
-    organic_ids = {c.id for c in Campaign.query.all() if c.is_organic}
     unprompted = {r.creator_id: r for r in reach
                   if r.campaign_id in organic_ids and r.creator_id in recruited}
     for r in reach:
@@ -396,6 +448,8 @@ def build(values=None):
             (model.everyone if r.creator_id in recruited else model.organic).add(people)
             if r.creator_id in recruited and r.creator_id not in posted:
                 model.unassigned.add(people)
+        elif r.campaign_id in organic_ids:
+            model.unprompted[r.campaign_id][r.creator_id] = people
         elif r.campaign_id in ids:
             row = model.lines[r.campaign_id].get(r.creator_id)
             if row is not None:

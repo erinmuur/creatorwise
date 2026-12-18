@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_refs.html" import refs_stats %}
 {% from "_avatar.html" import avatar with context %}
 {% block title %}{{ creator.name }} · {{ campaign.name }} · creatorwise{% endblock %}
 
@@ -17,19 +18,7 @@
 
 <div class="panel">
   <div class="stat-row">
-    <div class="stat">
-      <div class="stat-label">Referrals</div>
-      <div class="stat-value">{{ (referrals | thousands) if referrals is not none else "—" }}</div>
-      <div class="stat-note">
-        {% if referrals is none %}
-          not measured for this campaign
-        {% elif campaign.referral_window_label %}
-          {{ campaign.referral_window_label }}{% if campaign.referrals_still_counting %} (so far){% endif %} · for the creator, not per piece
-        {% else %}
-          for the creator, not per piece
-        {% endif %}
-      </div>
-    </div>
+    {{ refs_stats(refs, "for the creator, not per piece" if refs.direct is not none else (refs.note or "not measured for this campaign")) }}
     <div class="stat">
       <div class="stat-label">Pieces</div>
       <div class="stat-value">{{ pieces | length }}</div>

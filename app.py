@@ -111,9 +111,26 @@ def shortdate(d):
     return d.strftime("%b %-d, %Y") if os.name != "nt" else d.strftime("%b %d, %Y")
 
 
+def _costs():
+    """The cost model — once per request. It holds every page's referral
+    counts, so they agree and nobody is counted twice."""
+    if "cost_model" not in g:
+        g.cost_model = costs.build()
+    return g.cost_model
+
+
+def _piece_refs(piece):
+    """Its makers' count for the campaign: a video has none of its own."""
+    return _costs().in_campaign(piece.campaign, piece.creators, piece.creator_referrals)
+
+
 @app.context_processor
 def inject_globals():
     return {
+        "campaign_refs": lambda c: _costs().campaign_refs(c),
+        "creator_refs": lambda c: _costs().creator_refs(c),
+        "participation_refs": lambda p: _costs().in_campaign(p.campaign, [p.creator], p.referrals),
+        "piece_refs": _piece_refs,
         "nav_campaigns": Campaign.query.order_by(Campaign.starts_on.desc()).all(),
         "platform_labels": PLATFORM_LABELS,
         "platforms": PLATFORMS,
@@ -217,8 +234,8 @@ def index():
     # doesn't fill the list four times with the same number.
     seen, top_pieces = set(), []
     for piece in sorted(
-        (p for p in pieces if p.creator_referrals),
-        key=lambda p: (-p.creator_referrals, p.posted_on or date.max),
+        (p for p in pieces if _piece_refs(p).direct),
+        key=lambda p: (-_piece_refs(p).direct, p.posted_on or date.max),
     ):
         key = (piece.campaign_id, frozenset(c.id for c in piece.creators))
         if key not in seen:
@@ -227,19 +244,21 @@ def index():
         if len(top_pieces) == 5:
             break
     creators = Creator.query.all()
-    top_creators = sorted(creators, key=lambda c: c.total_referrals, reverse=True)[:5]
+    top_creators = sorted(creators, key=lambda c: _costs().creator_refs(c).direct, reverse=True)[:5]
 
-    # Referrals are credited per creator per campaign, not per video, so the
-    # site-wide figure is the sum of the campaigns — summing pieces would
-    # report zero and quietly lose every creator who earned referrals without
-    # posting. Each campaign's own property already prefers its windowed
-    # totals over any leftover per-piece numbers.
+    # The site-wide figure is everyone any creator ever brought in, each
+    # person once. Until that has been measured it falls back to the sum of
+    # the campaigns' by-date counts — never of the pieces, which would lose
+    # every creator who earned referrals without posting.
+    model = _costs()
+    everyone = [model.creator_refs(c) for c in creators]
     windows = {c.referral_window for c in campaigns if c.referral_window}
     totals = {
         "creators": len(creators),
         "pieces": len(pieces),
-        "referrals": sum(c.total_referrals for c in campaigns),
-        "referral_note": (
+        "referrals": costs.Refs(sum(r.direct for r in everyone), sum(r.all_in for r in everyone))
+                     if model.measured_at else costs.Refs(sum(c.total_referrals for c in campaigns)),
+        "referral_note": "all time, each person once" if model.measured_at else (
             campaigns[0].referral_window_label
             if len(windows) == 1
             else f"across {len(windows)} campaign windows" if windows else None
@@ -304,7 +323,10 @@ def campaign_detail(slug):
     # One cac_for() per creator, shared by the filter, the sort and the cards.
     cacs = {g.creator.id: campaign.cac_for(g.creator) for g in groups}
     pays = campaign.pays_creators
-    cost_model = costs.build() if campaign in costs.campaigns() else None
+    cost_model = _costs() if campaign in costs.campaigns() else None
+    refs = {g.creator.id: _costs().in_campaign(campaign, [g.creator], g.referrals) for g in groups}
+    for group in groups:
+        group.referrals = refs[group.creator.id].direct
     loaded = cost_model.lines[campaign.id] if cost_model else {}
     if not any(l.cost for l in loaded.values()):
         loaded = {}
@@ -370,6 +392,7 @@ def campaign_detail(slug):
         loaded=loaded,
         loaded_total=cost_model.total(campaign) if loaded else None,
         cacs=cacs,
+        refs=refs,
         cac_filter=cac_filter,
         cac_bands=[(key, label, band_counts[key]) for key, label, _, _ in CAC_BANDS
                    if key in band_counts],
@@ -393,8 +416,8 @@ def campaign_creator(slug, creator_id):
         creator=creator,
         participation=participation,
         pieces=pieces,
-        referrals=campaign.referrals_for(creator),
-        loaded=costs.build().line(campaign, creator) if campaign in costs.campaigns() else None,
+        refs=_costs().in_campaign(campaign, [creator], campaign.referrals_for(creator)),
+        loaded=_costs().line(campaign, creator) if campaign in costs.campaigns() else None,
     )
 
 
@@ -404,12 +427,12 @@ def creators():
     sort = request.args.get("sort", "referrals")
     keys = {
         "name": lambda c: c.name.lower(),
-        "referrals": lambda c: -c.total_referrals,
+        "referrals": lambda c: -_costs().creator_refs(c).direct,
         "engagement": lambda c: -(c.total_engagement or 0),
         "followers": lambda c: -c.follower_count,
         "delivered": lambda c: -c.delivered_count,
     }
-    lifetime = costs.build().lifetime
+    lifetime = _costs().lifetime
     # Cheapest first; no referrals, or nothing spent, goes last.
     keys["cac"] = lambda c: (not lifetime[c.id].cost or lifetime[c.id].per_signup is None,
                              lifetime[c.id].per_signup or 0, c.name.lower())
@@ -433,7 +456,7 @@ def creator_detail(creator_id):
         key=lambda p: (p.campaign.starts_on or date.min),
         reverse=True,
     )
-    cost_model = costs.build()
+    cost_model = _costs()
     return render_template(
         "creator_detail.html",
         lifetime=cost_model.lifetime[creator.id],

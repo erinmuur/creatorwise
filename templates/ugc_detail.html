@@ -44,12 +44,13 @@
       <div class="stat-row">
         <div class="stat">
           <div class="stat-label">Creator referrals</div>
-          <div class="stat-value">{{ (piece.creator_referrals | thousands) if piece.creator_referrals is not none else "—" }}</div>
+          {% set r = piece_refs(piece) %}
+          <div class="stat-value">{{ r.direct | thousands }}</div>
           <div class="stat-note">
-            {% if piece.creator_referrals is none %}
+            {% if r.direct is none %}
               Not measured yet
             {% else %}
-              {{ piece.byline }}'s total for {{ piece.campaign.name }}{% if piece.campaign.referral_window_label %}, {{ piece.campaign.referral_window_label }}{% if piece.campaign.referrals_still_counting %} so far{% endif %}{% endif %} — referrals are counted per person, not per video
+              direct{% if r.all_in is not none %} · {{ r.all_in | thousands }} all-in{% endif %}. {{ piece.byline }}'s total for {{ piece.campaign.name }} — referrals are counted per person, not per video
             {% endif %}
           </div>
         </div>

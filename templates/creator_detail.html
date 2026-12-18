@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_refs.html" import refs_inline, refs_stats, refs_cells %}
 {% from "_avatar.html" import avatar with context %}
 {% block title %}{{ creator.name }} · creatorwise{% endblock %}
 
@@ -23,10 +24,7 @@
   <div>
     <div class="panel">
       <div class="stat-row">
-        <div class="stat">
-          <div class="stat-label">Referrals</div>
-          <div class="stat-value">{{ creator.total_referrals | thousands }}</div>
-        </div>
+        {{ refs_stats(creator_refs(creator), "used their code, all time") }}
         <div class="stat">
           <div class="stat-label">Engagement</div>
           <div class="stat-value">{{ creator.total_engagement | compact }}</div>
@@ -68,7 +66,8 @@
               <th>Campaign</th>
               <th>Status</th>
               <th class="num">Videos</th>
-              <th class="num">Referrals</th>
+              <th class="num">Direct referrals</th>
+              <th class="num" title="Direct, plus everyone those people went on to invite">All-in referrals</th>
             </tr>
           </thead>
           <tbody>
@@ -91,10 +90,10 @@
               </td>
               <td><span class="badge badge-{{ p.status }}">{{ p.status_label }}</span></td>
               <td class="num">{{ p.pieces | length }}</td>
-              <td class="num">{{ p.referrals if p.referrals is not none else "—" }}</td>
+              {{ refs_cells(participation_refs(p)) }}
             </tr>
             {% else %}
-            <tr><td colspan="4" class="empty">Not in any campaign yet.</td></tr>
+            <tr><td colspan="5" class="empty">Not in any campaign yet.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -118,7 +117,7 @@
           <h3 class="ugc-title">{{ p.display_title }}</h3>
           <p class="ugc-creator">{{ p.campaign.name }} · {{ p.platform_summary }}{% if p.posted_on %} · {{ p.posted_on | shortdate }}{% endif %}</p>
           <div class="ugc-stats">
-            <span title="{{ p.byline }}'s referrals for the whole campaign, not this video's"><b>{{ (p.creator_referrals | thousands) if p.creator_referrals is not none else "—" }}</b> creator ref</span>
+            <span title="{{ p.byline }}'s referrals for the whole campaign, not this video's">{{ refs_inline(piece_refs(p)) }}</span>
             {% if p.unavailable %}<span>Post taken down</span>
             {% elif p.likes_hidden %}<span>Likes hidden</span>
             {% else %}<span><b>{{ p.likes | compact }}</b> likes</span>{% endif %}

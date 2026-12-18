@@ -4,6 +4,7 @@ Invented creators and example.com addresses.
 """
 
 import os
+import re
 import sqlite3
 import sys
 import tempfile
@@ -21,7 +22,7 @@ os.environ.update(
 
 import app as appmod  # noqa: E402
 import costs  # noqa: E402
-from models import (Campaign, Creator, CreatorEmail, Device, GiftedBooks,  # noqa: E402
+from models import (CampaignReferral, Campaign, Creator, CreatorEmail, Device, GiftedBooks,  # noqa: E402
                     Participation, Payment, Reach, UgcPiece, db)
 from tools import load_devices, refresh_cac  # noqa: E402
 from tools.refresh_all_referrals import RefusedFile  # noqa: E402
@@ -261,6 +262,49 @@ class PageTests(Base):
         super().setUp()
         self.client = appmod.app.test_client()
         self.client.post("/login", data={"password": "test-password"})
+
+    def test_referrals_show_direct_and_all_in_and_count_nobody_twice(self):
+        # Wren posted unprompted, then was recruited: the by-date counts of the
+        # two campaigns overlap (9 of the 46 are in both).
+        wren = self.creator("Wren Vale", {self.organic: "content_delivered", self.two: "content_delivered"})
+        ada = self.creator("Ada Penn", {self.two: "opted_in"})          # never posted
+        for campaign, n in ((self.organic, 46), (self.two, 9)):
+            db.session.add(CampaignReferral(creator_id=wren.id, campaign_id=campaign.id, referrals=n))
+        db.session.add_all([
+            CampaignReferral(creator_id=ada.id, campaign_id=self.two.id, referrals=7),
+            UgcPiece(creator_id=wren.id, campaign_id=self.two.id, title="t", posted_on=date(2026, 4, 12)),
+            CampaignReferral(creator_id=self.bea.id, campaign_id=self.three.id, referrals=0)])
+        db.session.commit()
+        # Before anything is measured: the by-date count, with no all-in.
+        self.assertEqual(costs.build().creator_refs(wren), costs.Refs(55))
+        for creator, campaign, direct, chain in (
+                (wren, None, 46, 6), (wren, self.organic, 41, 6), (wren, self.two, 5, 0),
+                (self.bea, None, 30, 3), (self.bea, self.one, 20, 3), (self.bea, self.two, 10, 0),
+                (ada, None, 7, 1)):
+            db.session.add(Reach(creator_id=creator.id, campaign_id=campaign and campaign.id, direct=direct,
+                                 chain=chain, measured_at=datetime(2026, 5, 1)))
+        db.session.commit()
+        m = costs.build()
+        show = lambda refs: (refs.direct, refs.all_in)
+        self.assertEqual(show(m.creator_refs(wren)), (46, 52))
+        self.assertEqual([show(m.campaign_refs(c)) for c in (self.one, self.two, self.organic)],
+                         [(20, 23), (15, 15), (41, 47)])
+        # Campaigns plus the creator who never posted: everyone, once.
+        everyone = [m.creator_refs(c) for c in Creator.query.all()]
+        self.assertEqual((sum(r.direct for r in everyone), sum(r.all_in for r in everyone)), (83, 93))
+        self.assertEqual((20 + 15 + 41 + 7, 23 + 15 + 47 + 8), (83, 93))
+        # Never posted: the by-date count, and said not to be in the total.
+        kept = m.in_campaign(self.two, [ada], 7)
+        self.assertEqual(show(kept), (7, None))
+        self.assertIn("Not in its total", kept.note)
+        # Posted elsewhere: they count there, not here too.
+        self.assertIsNone(m.in_campaign(self.three, [self.bea], 4).direct)
+        page = lambda url: " ".join(re.sub(r"<[^>]+>", " ", self.client.get(url).get_data(as_text=True)).split())
+        self.assertIn("Direct referrals 46 used their code, all time All-in referrals 52", page(f"/creators/{wren.id}"))
+        self.assertIn("Direct referrals 15 to date", page("/campaigns/two"))
+        self.assertIn("5 direct · 5 all-in", page("/campaigns/two"))
+        self.assertIn("All-in referrals 47", page("/campaigns/organic-plugs"))
+        self.assertIn("Direct referrals 83", page("/"))
 
     def test_pages_render_and_the_form_saves(self):
         self.device(self.bea, date(2025, 12, 1))

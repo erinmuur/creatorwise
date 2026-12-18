@@ -20,7 +20,9 @@
       <div><strong>{{ c.commitment_count }}</strong> {{ c.commitment_label | lower }}</div>
       {% endif %}
       <div><strong>{{ c.delivered_count }}</strong> delivered</div>
-      <div><strong>{{ c.total_referrals | compact }}</strong> referrals</div>
+      {% set r = campaign_refs(c) %}
+      <div><strong>{{ r.direct | compact }}</strong> {{ "referrals" if r.all_in is none else "direct" }}</div>
+      {% if r.all_in is not none %}<div><strong>{{ r.all_in | compact }}</strong> all-in</div>{% endif %}
     </div>
   </a>
   {% else %}

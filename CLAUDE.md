@@ -1070,8 +1070,14 @@ It sits beside `cac_for` / `blended_cac`, which are unchanged.
 - **Each referral counts in one campaign**, the latest the creator had posted
   for when the person signed up (before any post: the first they go on to post
   for), whatever the campaign's dates (Erin, 2026-12-18; `costs.credits`). Pay
-  still runs on 14 days from the post. So the CAC referral counts differ from
-  the campaign pages' Referrals, which go by the campaign's dates.
+  still runs on 14 days from the post. Blended CAC
+  still divides by the by-date count.
+- **Every page shows those counts, direct beside all-in** (Erin, 2026-12-18):
+  `Model.campaign_refs`, `creator_refs`, `in_campaign`. All-in adds everyone
+  invited further down the chain, with no time limit. Never sum
+  `Campaign.total_referrals` or a creator's `campaign_referrals`: those go by
+  dates, overlap with Organic Plugs, and counted people twice. They remain for
+  the Stickers Beta, blended CAC, and creators who never posted.
 - Inputs are tables: `devices`, `gifted_books`, `reach`, `cost_assumptions`.
   Erin's rate, minutes, the target and the company cards' last 4 live **only
   in the database** — never put them in this repo. Assumptions are editable on

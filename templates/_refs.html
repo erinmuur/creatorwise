@@ -1,0 +1,31 @@
+{#- Referral counts, direct beside all-in. `r` is a costs.Refs; all_in is None
+    where only the old by-date count exists. -#}
+{% macro refs_inline(r) -%}
+{% if r.all_in is none %}<b>{{ r.direct | thousands }}</b> referrals{% else %}<b>{{ r.direct | thousands }}</b> direct · <b>{{ r.all_in | thousands }}</b> all-in{% endif %}
+{%- endmacro %}
+
+{% macro refs_stats(r, note="") -%}
+{% if r.all_in is none %}
+<div class="stat">
+  <div class="stat-label">Referrals</div>
+  <div class="stat-value">{{ r.direct | thousands }}</div>
+  {% if note %}<div class="stat-note">{{ note }}</div>{% endif %}
+</div>
+{% else %}
+<div class="stat">
+  <div class="stat-label">Direct referrals</div>
+  <div class="stat-value">{{ r.direct | thousands }}</div>
+  <div class="stat-note">{{ note or "used a creator's own code" }}</div>
+</div>
+<div class="stat">
+  <div class="stat-label">All-in referrals</div>
+  <div class="stat-value">{{ r.all_in | thousands }}</div>
+  <div class="stat-note">direct + {{ (r.all_in - r.direct) | thousands }} invited further down the chain</div>
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro refs_cells(r) -%}
+<td class="num"{% if r.note %} title="{{ r.note }}"{% endif %}>{{ r.direct | thousands }}</td>
+<td class="num"{% if r.note %} title="{{ r.note }}"{% endif %}>{{ r.all_in | thousands }}</td>
+{%- endmacro %}

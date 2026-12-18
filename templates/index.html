@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_refs.html" import refs_stats, refs_cells %}
 {% from "_avatar.html" import avatar with context %}
 {% block title %}Overview · creatorwise{% endblock %}
 
@@ -18,13 +19,7 @@
       <div class="stat-label">Videos</div>
       <div class="stat-value">{{ totals.pieces }}</div>
     </div>
-    <div class="stat">
-      <div class="stat-label">Referrals</div>
-      <div class="stat-value">{{ totals.referrals | thousands }}</div>
-      <div class="stat-note">
-        {% if totals.referral_note %}{{ totals.referral_note }}{% else %}not measured yet{% endif %}
-      </div>
-    </div>
+    {{ refs_stats(totals.referrals, totals.referral_note or "not measured yet") }}
     <div class="stat">
       <div class="stat-label">Engagement</div>
       <div class="stat-value">{{ totals.engagement | compact }}</div>
@@ -74,7 +69,7 @@
             <div class="row-name"><a href="{{ url_for('ugc_detail', piece_id=p.id) }}">{{ p.display_title }}</a></div>
             <div class="row-sub">{{ p.byline }} · {{ p.platform_summary }} · {{ p.campaign.name }}</div>
           </td>
-          <td class="num">{{ p.creator_referrals | thousands }}</td>
+          <td class="num">{{ piece_refs(p).direct | thousands }}</td>
           <td class="num">{{ p.engagement | compact }}</td>
         </tr>
         {% else %}
@@ -89,7 +84,8 @@
       <thead>
         <tr>
           <th>Top creators</th>
-          <th class="num">Referrals</th>
+          <th class="num">Direct</th>
+          <th class="num">All-in</th>
         </tr>
       </thead>
       <tbody>
@@ -104,10 +100,10 @@
               </div>
             </div>
           </td>
-          <td class="num">{{ c.total_referrals | thousands }}</td>
+          {{ refs_cells(creator_refs(c)) }}
         </tr>
         {% else %}
-        <tr><td colspan="2" class="empty">No creators yet.</td></tr>
+        <tr><td colspan="3" class="empty">No creators yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>

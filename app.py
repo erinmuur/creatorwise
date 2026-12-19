@@ -321,7 +321,7 @@ def campaign_detail(slug):
 
     groups = campaign.creator_groups
     # One cac_for() per creator, shared by the filter, the sort and the cards.
-    cacs = {g.creator.id: campaign.cac_for(g.creator) for g in groups}
+    cacs = {g.creator.id: campaign.cac_for(g.creator, _costs()) for g in groups}
     pays = campaign.pays_creators
     cost_model = _costs() if campaign in costs.campaigns() else None
     refs = {g.creator.id: _costs().in_campaign(campaign, [g.creator], g.referrals) for g in groups}
@@ -392,6 +392,7 @@ def campaign_detail(slug):
         loaded=loaded,
         loaded_total=cost_model.total(campaign) if loaded else None,
         cacs=cacs,
+        blended=campaign.blended_cac(_costs()),
         refs=refs,
         cac_filter=cac_filter,
         cac_bands=[(key, label, band_counts[key]) for key, label, _, _ in CAC_BANDS

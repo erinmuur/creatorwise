@@ -23,6 +23,7 @@ os.environ.update(
 )
 
 import app as appmod  # noqa: E402
+import costs  # noqa: E402
 import payments  # noqa: E402
 from models import (Campaign, Creator, Participation, Payment, PaymentDetails,  # noqa: E402
                     PlatformPost, UgcPiece, db)
@@ -103,9 +104,33 @@ class CacTests(Base):
         db.session.add(CampaignReferral(campaign_id=self.camp.id, creator_id=self.bea.id,
                                         referrals=40))
         db.session.commit()
-        cac = self.camp.cac_for(self.bea)                   # $120 paid for 4 bonus referrals,
+        cac = self.camp.cac_for(self.bea, costs.build())                   # $120 paid for 4 bonus referrals,
         self.assertEqual((cac["state"], cac["cents"], cac["paid_cents"], cac["referrals"]),
                          ("ok", 300, 12000, 40))            # / all 40 in the campaign
+
+    def test_cac_divides_by_all_in_referrals_but_pay_does_not(self):
+        from models import CampaignReferral, Reach
+        payments.refresh(self.camp, TODAY)
+        self.pay(self.bea).referrals = 4                    # $120: 4 direct in the 14 days
+        self.pay(self.juno).referrals = 0                   # $100
+        db.session.add(CampaignReferral(campaign_id=self.camp.id, creator_id=self.bea.id, referrals=40))
+        for c, direct, chain in ((self.bea, 30, 10), (self.juno, 0, 0), (self.pax, 5, 5)):
+            for where in (self.camp.id, None):
+                db.session.add(Reach(creator_id=c.id, campaign_id=where, direct=direct, chain=chain,
+                                     measured_at=datetime(2026, 11, 20)))
+        db.session.commit()
+        model = costs.build()
+        cac = self.camp.cac_for(self.bea, model)            # credited 30 + 10, not the by-date 40
+        self.assertEqual((cac["cents"], cac["direct"], cac["referrals"]), (300, 30, 40))
+        self.assertEqual(self.pay(self.bea).total_cents, 12000)
+        blended = self.camp.blended_cac(model)              # Pax's fee isn't known: left out
+        self.assertEqual((blended["cents"], blended["direct"], blended["referrals"], blended["counted"]),
+                         (550, 30, 40, 2))
+        # Only an invitee's invitee: still a referral to divide by.
+        reach = Reach.query.filter_by(creator_id=self.bea.id, campaign_id=self.camp.id).one()
+        reach.direct, reach.chain = 1, 59
+        db.session.commit()
+        self.assertEqual(self.camp.cac_for(self.bea, costs.build())["cents"], 200)
 
     def test_paid_rows_get_a_window_but_keep_their_status(self):
         payments.refresh(self.camp, TODAY)
@@ -119,11 +144,11 @@ class CacTests(Base):
 
     def test_no_referrals_and_uncounted_say_so(self):
         payments.refresh(self.camp, TODAY)
-        self.assertEqual(self.camp.cac_for(self.pax)["state"], "pending")   # bonus not counted
+        self.assertEqual(self.camp.cac_for(self.pax, costs.build())["state"], "pending")   # bonus not counted
         self.pay(self.bea).referrals = 0
-        self.assertEqual(self.camp.cac_for(self.bea)["state"], "no_referrals")
+        self.assertEqual(self.camp.cac_for(self.bea, costs.build())["state"], "no_referrals")
         other = Campaign(name="Unpaid", slug="unpaid")
-        self.assertIsNone(other.cac_for(self.bea))
+        self.assertIsNone(other.cac_for(self.bea, costs.build()))
 
     def test_blended_cac_covers_counted_creators_only(self):
         from models import CampaignReferral
@@ -135,7 +160,7 @@ class CacTests(Base):
         db.session.add(CampaignReferral(campaign_id=self.camp.id, creator_id=self.pax.id,
                                         referrals=10))      # bonus not counted: left out
         db.session.commit()
-        b = self.camp.blended_cac
+        b = self.camp.blended_cac(costs.build())
         self.assertEqual((b["paid_cents"], b["referrals"], b["cents"], b["counted"]),
                          (22000, 40, 550, 2))
 
@@ -154,9 +179,9 @@ class CacTests(Base):
         db.session.add(CampaignReferral(campaign_id=soft.id, creator_id=self.bea.id, referrals=10))
         db.session.commit()
         self.assertTrue(soft.pays_creators and not soft.has_pay_rules)
-        self.assertEqual(soft.cac_for(self.bea)["cents"], 2410)          # $241 / 10
-        self.assertEqual(soft.cac_for(self.pax)["state"], "no_invoice")
-        self.assertEqual(soft.blended_cac["counted"], 1)
+        self.assertEqual(soft.cac_for(self.bea, costs.build())["cents"], 2410)          # $241 / 10
+        self.assertEqual(soft.cac_for(self.pax, costs.build())["state"], "no_invoice")
+        self.assertEqual(soft.blended_cac(costs.build())["counted"], 1)
         payments.refresh(self.camp, TODAY)                                # leaves it alone
         self.assertEqual(Payment.query.filter_by(campaign_id=soft.id).count(), 1)
 
@@ -177,9 +202,9 @@ class CacTests(Base):
         db.session.add(CampaignReferral(campaign_id=soft.id, creator_id=self.bea.id, referrals=8))
         db.session.add(CampaignReferral(campaign_id=soft.id, creator_id=self.pax.id, referrals=2))
         db.session.commit()
-        cac = soft.cac_for(self.pax)
+        cac = soft.cac_for(self.pax, costs.build())
         self.assertEqual((cac["state"], cac["paid_cents"], cac["referrals"]), ("not_paid", 0, 2))
-        blended = soft.blended_cac                         # $100 / (8 + 2)
+        blended = soft.blended_cac(costs.build())                         # $100 / (8 + 2)
         self.assertEqual((blended["cents"], blended["counted"]), (1000, 2))
 
     def test_a_window_widened_by_hand_survives_refresh(self):

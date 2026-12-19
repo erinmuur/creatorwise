@@ -6,8 +6,8 @@ CAC   = cost / referrals: direct ones + everyone those people went on to invite
 Per referral, not per activated user (Erin, 2026-12-18). The direct-only figure
 is shown beside it, and activated users are still counted, but not divided by.
 
-`Campaign.cac_for` / `blended_cac` stay as they were (fees ÷ direct
-sign-ups). This module adds the rest. Agreed on 2026-12-18 from Erin's call
+`Campaign.cac_for` / `blended_cac` are fees alone over the same all-in
+referrals (Erin, 2026-12-18). This module adds the other costs. Agreed on 2026-12-18 from Erin's call
 with the director of operations:
 
 - **A campaign counts only creators who posted for it** (Erin, 2026-12-18):

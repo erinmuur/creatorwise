@@ -595,17 +595,19 @@ class Campaign(db.Model):
         mine = [p for p in self.ugc if creator in p.creators and p.referral_snapshots]
         return sum(p.referrals for p in mine) if mine else None
 
-    def cac_for(self, creator):
+    def cac_for(self, creator, model):
         """Customer acquisition cost for one creator in this campaign: what
-        they were paid divided by every referral they sent over the
-        campaign's window (`referrals_for`), including those after their
-        14-day bonus window (Erin, 2026-11-28). The 14 days set the pay
-        (base + $5 per referral in them) but not the divisor: a briefly
-        tried 14-day divisor made CAC say a creator cost more the longer
-        their post kept working.
+        they were paid divided by every all-in referral this campaign is
+        credited with for them — direct, plus everyone those people went on
+        to invite (Erin, 2026-12-18). `model` is costs.build().
 
-        Returns {"state": ..., "cents": ..., "paid_cents": ..., "referrals": ...}
-        or None when this campaign pays nobody. States: "ok"; "no_referrals"
+        Pay is a separate question: base + $5 per *direct* referral in the 14
+        days after the first post. Neither limit belongs in the divisor; a
+        briefly tried 14-day divisor made CAC say a creator cost more the
+        longer their post kept working.
+
+        Returns {"state": ..., "cents": ..., "paid_cents": ..., "referrals":
+        (all-in), "direct": ...} or None when this campaign pays nobody. States: "ok"; "no_referrals"
         (paid, nobody signed up — no cost per customer to state); "pending"
         (their bonus isn't counted yet, so the cost isn't known);
         "no_invoice" (a campaign paid outside creatorwise, like the
@@ -614,24 +616,26 @@ class Campaign(db.Model):
         if not self.pays_creators:
             return None
         pay = Payment.query.filter_by(creator_id=creator.id, campaign_id=self.id).first()
+        # Before the first measurement only the by-date direct count exists.
+        refs = model.in_campaign(self, [creator], self.referrals_for(creator))
+        direct = refs.direct or 0
+        referrals = direct if refs.all_in is None else refs.all_in
         if pay is not None and pay.status == "not_paid":
             return {"state": "not_paid", "cents": None, "paid_cents": 0,
-                    "referrals": self.referrals_for(creator) or 0, "reason": pay.note}
+                    "referrals": referrals, "direct": direct, "reason": pay.note}
         if not self.has_pay_rules and (pay is None or not pay.amount_known):
             return {"state": "no_invoice", "cents": None, "paid_cents": None, "referrals": None}
         if pay is None or not pay.amount_known:
             return {"state": "pending", "cents": None, "paid_cents": None, "referrals": None,
                     "counted_after": pay.referral_to if pay else None}
-        referrals = self.referrals_for(creator) or 0
         if referrals == 0:
             return {"state": "no_referrals", "cents": None, "paid_cents": pay.total_cents,
-                    "referrals": 0}
+                    "referrals": 0, "direct": 0}
         return {"state": "ok", "cents": round(pay.total_cents / referrals),
-                "paid_cents": pay.total_cents, "referrals": referrals}
+                "paid_cents": pay.total_cents, "referrals": referrals, "direct": direct}
 
-    @property
-    def blended_cac(self):
-        """Total paid ÷ total campaign referrals, over the creators whose cost
+    def blended_cac(self, model):
+        """Total paid ÷ total all-in referrals credited to the campaign, over the creators whose cost
         is known (bonus counted) — spend and referrals from the same people,
         so creators still in their bonus window don't skew it either way.
         Paid creators with no referrals count: their cost had no return.
@@ -639,7 +643,7 @@ class Campaign(db.Model):
         free. None when this campaign pays nobody or nothing is counted yet."""
         if not self.pays_creators:
             return None
-        rows = [self.cac_for(g.creator) for g in self.creator_groups]
+        rows = [self.cac_for(g.creator, model) for g in self.creator_groups]
         known = [r for r in rows if r and r["state"] in ("ok", "no_referrals", "not_paid")]
         paid = sum(r["paid_cents"] for r in known)
         referrals = sum(r["referrals"] for r in known)
@@ -647,6 +651,7 @@ class Campaign(db.Model):
             return None
         return {"cents": round(paid / referrals) if referrals else None,
                 "paid_cents": paid, "referrals": referrals,
+                "direct": sum(r["direct"] for r in known),
                 "counted": len(known), "creators": len(rows)}
 
     @property

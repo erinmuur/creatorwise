@@ -42,8 +42,8 @@ opted in but didn't post, belong to no campaign. They have their own line,
   hadn't posted yet, it's the first campaign they go on to post for. People
   invited further down follow the first invite. The campaign's own dates don't
   matter, so a campaign keeps its late referrals and its figure is "to date".
-- Creators are paid for the two weeks after their post. That sets the fee and
-  not which referrals count here.
+- Creators are paid only for direct referrals in the two weeks after their post.
+  That sets the fee and not which referrals count here.
 - They count when they sign up, whether or not they go on to read. The page
   also says how many are **activated**: at least one reading session over two
   minutes, including ones logged by hand. The cost isn't divided by it.
@@ -59,8 +59,9 @@ readers without posting, and this is where that shows.
 
 ## Reading it
 
-The original CAC (fees ÷ direct referrals) is still on each campaign page. Each
-campaign is also broken down into new and returning creators, and creators
+Each campaign page also shows CAC on fees alone, for the campaign (blended) and
+for each creator: fees ÷ the same all-in referrals. Blended CAC leaves out
+creators whose fee isn't known yet. Each campaign is also broken down into new and returning creators, and creators
 with and without a device, because someone whose device is already paid for
 looks cheaper the second time.
 

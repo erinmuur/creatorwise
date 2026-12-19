@@ -992,17 +992,20 @@ site comes back through `push_data.py` like payment details do.
   payment has no date.
 - **CAC** (customer acquisition cost) is on each creator's tile on the
   Announcement page (`Campaign.cac_for`): what they were paid — base +
-  their 14-day bonus, from their `Payment` — divided by **every referral
-  they sent over the campaign's dates** (`referrals_for`), those after the
-  14 days included. The 14 days set the pay, not the divisor (Erin,
-  2026-11-28, after a brief switch to dividing by the 14-day count made
-  long-lived posts look dearer — don't switch it back).
+  their 14-day bonus, from their `Payment` — divided by **every all-in
+  referral this campaign is credited with for them** (Erin, 2026-12-18;
+  `costs.Model.in_campaign`): direct at any time, plus everyone those people
+  went on to invite. Before that it was direct referrals over the campaign's
+  dates, so older figures in this file are higher. **Pay is unchanged**: only
+  direct referrals in the 14 days after the post. The 14 days never go in the
+  divisor (tried briefly in November, and it made long-lived posts look
+  dearer).
   Asked for by Erin's co-founder,
   2026-11-23; only campaigns in `PAY_RULES` show it. It reads "after
   <date>" until the bonus window closes and is counted, "no referrals"
   for zero, "not dated yet" without a first-post date. The page's
   top row adds **Blended CAC** (`Campaign.blended_cac`): total paid ÷
-  those same creators' campaign referrals, over creators whose bonus is
+  those same creators' all-in campaign referrals, over creators whose bonus is
   counted (zero-referral ones included — their cost had no return).
   The campaign page filters creators by CAC band (`CAC_BANDS` in app.py)
   and sorts by CAC, cheapest first, no-CAC creators last.
@@ -1062,7 +1065,8 @@ site comes back through `push_data.py` like payment details do.
 
 The CAC page (2026-12-18, from Erin's call with the director of operations).
 The logic in plain English is `docs/fully-loaded-cac.md`; `costs.py` has it.
-It sits beside `cac_for` / `blended_cac`, which are unchanged.
+`cac_for` / `blended_cac` sit beside it: fees alone over the same all-in
+referrals.
 
 - **Divided by referrals, not activated users** (Erin, 2026-12-18): direct plus
   everyone they invited (`per_signup`), with direct-only (`per_direct`) beside
@@ -1070,14 +1074,13 @@ It sits beside `cac_for` / `blended_cac`, which are unchanged.
 - **Each referral counts in one campaign**, the latest the creator had posted
   for when the person signed up (before any post: the first they go on to post
   for), whatever the campaign's dates (Erin, 2026-12-18; `costs.credits`). Pay
-  still runs on 14 days from the post. Blended CAC
-  still divides by the by-date count.
+  still runs on direct referrals in the 14 days from the post.
 - **Every page shows those counts, direct beside all-in** (Erin, 2026-12-18):
   `Model.campaign_refs`, `creator_refs`, `in_campaign`. All-in adds everyone
   invited further down the chain, with no time limit. Never sum
   `Campaign.total_referrals` or a creator's `campaign_referrals`: those go by
   dates, overlap with Organic Plugs, and counted people twice. They remain for
-  the Stickers Beta, blended CAC, and creators who never posted.
+  the Stickers Beta and creators who never posted.
 - Inputs are tables: `devices`, `gifted_books`, `reach`, `cost_assumptions`.
   Erin's rate, minutes, the target and the company cards' last 4 live **only
   in the database** — never put them in this repo. Assumptions are editable on
